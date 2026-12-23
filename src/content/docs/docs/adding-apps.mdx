@@ -22,7 +22,7 @@ rather than editing generated files.
 
 Requirements:
 
-- `podmecli` 0.0.20 or newer, from the release archive.
+- The latest `podmecli` release from the release archive.
 - A git checkout of `PodmeOfficialRepository` you can commit to; this is the
   `--store` directory.
 - Network access for the catalogue, the upstream `readme-vars.yml`, and the logo.
@@ -271,12 +271,13 @@ with any other name survives removal and stays behind.
   (`/var/lib/mysql`, `/var/lib/mariadb`, `/var/lib/postgresql`,
   `/var/lib/redis`, `/var/lib/valkey`, `/data/db`, `/meili_data`); `store gen`
   rejects that. Every database-dependent app uses `@stack:` tokens and gets its
-  own `podme_<app>` database, user and generated password inside the one
+  own app-specific database, user and generated password inside the one
   service. MySQL is not a shared service: MySQL-protocol apps use MariaDB.
-  Meilisearch keeps one generated master key on its service config and shares
-  it with dependent apps via `@stack:meilisearch.password`. `internal/dbservice`
-  holds this shared-service list, allowed images and rejected data paths used by
-  the validator.
+  Meilisearch keeps one generated master key on its service config; dependent
+  apps receive a per-app API key created by the shared provisioner, with
+  index/document/settings access but without key or server administration.
+  `internal/dbservice` holds this shared-service list, allowed images and
+  rejected data paths used by the validator.
 - Optional user settings use `envFields:` in the manifest. Only optional plain
   variables are listed; their default comes from `env:`. Every field renders as
   a plain text input in the web UI and can be set with CLI `--env KEY=value`

@@ -1,283 +1,69 @@
 ---
 title: App compatibility
-description: VM compatibility sweep and per-app runtime summary.
+description: Which apps are in the store, what Podme handles automatically, and first-run notes.
 ---
 
-Updated 2026-12-22 for `v0.0.25-alpha`. Generated from the store manifest
-(`upstreams/catalog.yaml`), the scratch-VM runtime sweep (`results.jsonl`,
-2026-12-14 to 2026-12-21), and the post-release checks below.
+## Supported apps
 
-## How to read this
+The official store at [PodmeOfficialRepository](https://github.com/MamunAlshawa/PodmeOfficialRepository)
+contains **190 apps** as of `v0.0.33-alpha`. Most use pinned LinuxServer.io
+images; apps such as Immich, Karakeep and Linkwarden use official upstream
+images.
 
-- **Runtime** is the latest sweep result per app on the 2 GB AlmaLinux VM.
-  `A_http`/`A_headless` means install, start and Caddy/HTTP probe succeeded.
-  Apps with required host folders got temporary folders during the sweep.
-- **Result** shows the direct probe (`http <code> <title>`), or the Caddy
-  probe when the direct probe did not return a page. `F_install` rows list
-  the install failure reason from the sweep log.
-- **Host folders** and **Stack / env needs** come from the current manifest:
-  `@stack:` tokens are managed shared services (`managed: ...`),
-  `@generate:` tokens are secrets generated at install, and `@domain`/`@url`
-  are derived from the configured domain and scheme.
-- Shared services are exactly one each: `mariadb`, `postgres`, `mongo`,
-  `redis`, `valkey` (and `meilisearch` added later with Linkwarden). Apps
-  needing MySQL protocol use `mariadb`; there is no separate MySQL service.
-  See [Databases](../databases/) for per-app wiring.
-- The sweep ran while the multi-database wiring and zero-config mounts were
-  still landing, so some rows for stack-wired apps (for example `planka`,
-  `netbox`, `mastodon`, `manyfold`, `unifi-network-application`) show the
-  pre-wiring failure even though shared-service provisioning was verified
-  separately. Missing-folder and registry/pull failures are sweep-host
-  conditions, not necessarily current app behavior.
-- `postgres`, `mongo`, `redis` and `valkey` were added to the store after
-  the sweep; they were verified by provisioning dependent apps.
-- All generated apps now keep their env values and tokens in the `Env` map of
-  `podme-app.json`; no generated app has a `.env` file.
+The store is generated from a manifest. Every entry pins an exact image tag,
+declares its web port, host-folder slots, optional environment fields and any
+shared service it needs. Browse the store directory for the complete app list.
 
-- Apps in store: 186 (182 swept + 4 shared services added after the sweep)
-- Runtime results collected: 182 apps (183 records; latest per app)
-- Runtime categories: -=4, A_headless=1, A_http=144, F_caddy=2, F_install=21, F_noport=14
-- Managed `mariadb` apps: bookstack, hedgedoc, kimai, lychee, nextcloud, phpmyadmin, projectsend
-- Managed `postgres` apps: mastodon, netbox, planka
-- Managed `mongo` apps: unifi-network-application, your-spotify
-- Managed `redis` apps: mastodon, netbox
-- Managed `valkey` apps: manyfold
-- Left on SQLite default (optional external DB): babybuddy, freshrss, hishtory-server, librespeed, speedtest-tracker, wikijs
+## What Podme handles automatically
 
-## Post-release checks (2026-12-22, v0.0.25-alpha)
+- **One-click install and start:** images are pulled, secrets are generated,
+  shared database services are provisioned and the app starts.
+- **Default folders:** declared host folders get a path under
+  `~/Podme/<app>/<folder>` if you do not choose one.
+- **Networking and HTTPS:** Caddy publishes the app at
+  `https://<app>.<domain>` and handles certificates.
+- **Shared services:** MariaDB, PostgreSQL, MongoDB, Redis, Valkey and
+  Meilisearch are installed once and shared. See [Databases](../databases/).
+- **Helper containers:** Immich's machine-learning helper and Karakeep's
+  Chrome helper run inside their app's pod and are managed with the main app.
+- **Updates:** `podmecli update` refreshes the store and reports app versions.
+  Apps are updated by reinstalling them; Podme does not silently replace
+  running app images.
 
-- `adguardhome-sync` (plain app): installed and active; rendered compose used
-  `PUID`/`PGID` from `podme-app.json` and the host timezone.
-- `phpmyadmin` (shared MariaDB client): fresh install returned HTTP 200 on the
-  login page and MySQLi login to `podme_phpmyadmin` succeeded with credentials
-  resolved from `podme-app.json` `Env`.
-- `nextcloud`: remained active through the store metadata migration and backup
-  restore/reinstall.
-- Backup/restore: exported 7 volumes and settings for 4 apps, imported them,
-  and reinstalled `jellyfin`, `mariadb`, `nextcloud` and `phpmyadmin`; all
-  active and phpmyadmin credentials preserved.
-- Missing-`Env` guard: installing from outdated store metadata returns the
-  `podmecli update` refresh message.
+## First-run notes
 
-## Immich and Karakeep (2026-12-23, Debian 13 VM)
+Some apps need one extra step or have a special setup hook:
 
-- `immich` v4.0.1: installed with its hidden `immich-machine-learning` helper,
-  shared PostgreSQL (`docker.io/pgvector/pgvector:0.8.7-pg18`, extensions
-  provisioned as postgres superuser while the app role stays restricted) and
-  shared Valkey (ACL users persisted on the volume across reboot); migrations, ML connectivity on `127.0.0.1:3003`,
-  `/api/server/ping`, proxy UI, stop/start and reboot persistence all passed.
-- `karakeep` v0.36.0: installed with its hidden `karakeep-chrome` helper and
-  shared Meilisearch `v1.55.0`; SQLite stays in the app volume, Chrome DevTools
-  answers on `127.0.0.1:9222`, proxy UI and stop/start passed.
-- `linkwarden` regression on the updated shared PostgreSQL and Meilisearch
-  services: install and proxy UI passed.
-- Alpha has no backward compatibility for existing shared PostgreSQL or
-  Meilisearch volumes; wipe/reinstall those shared services on older installs.
+- **Nextcloud:** first install runs `occ maintenance:install`, sets the trusted
+  domain and public URL, and creates the admin account from generated values.
+- **ProjectSend:** first install writes its config file and creates the schema
+  and admin account.
+- **Mastodon:** first install patches the bundled nginx config for HTTPS behind
+  Caddy; database migrations run on start.
+- **Planka / NetBox:** database migrations and initial accounts are created on
+  start from generated environment values.
+- **phpMyAdmin:** log in with its generated `DB_USERNAME` and `DB_PASSWORD`
+  from the Credentials dialog.
+- **Unifi Network Application:** database settings come from the shared Mongo
+  service; finish the browser setup wizard on first visit. It serves HTTPS
+  internally, so an HTTP-only probe can report an error even when it is working.
+- **Your Spotify:** add your Spotify client ID and secret in the app settings.
+- **AudioSilo:** check the container logs for the generated admin credentials.
+- **Manyfold:** keeps SQLite as its database and uses shared Valkey.
+- **Speedtest Tracker:** finish setup at `/getting-started`.
+- **Immich:** requires shared PostgreSQL with the `vector`, `earthdistance`,
+  `uuid-ossp`, `unaccent`, `cube` and `pg_trgm` extensions, plus shared Valkey
+  and its machine-learning helper. Migrations run on start.
+- **Karakeep:** keeps SQLite and uses shared Meilisearch plus its hidden Chrome
+  helper. Create the admin account in the web UI on first visit.
+- **Linkwarden:** uses shared PostgreSQL and Meilisearch; optional settings can
+  be changed in the web UI or with `podmecli config set-env`.
 
-## Apps
+## Supported hosts
 
-| App | Runtime | Result | Host folders | Stack / env needs |
-|---|---|---|---|---|
-| adguardhome-sync | A_http | http 401 | - | - |
-| airsonic-advanced | A_http | http 401 | /music (default), /playlists (optional), /podcasts (optional), /media (optional) | - |
-| altus | A_http | http 200 Selkies | - | - |
-| apprise-api | A_http | http 200 Apprise API | /attachments (optional) | - |
-| ardour | A_http | http 200 Selkies | - | - |
-| audacity | A_http | http 200 Selkies | - | - |
-| audiosilo | A_http | http 308 | /audiobooks (default) | - |
-| azahar | A_http | http 200 Selkies | - | - |
-| babybuddy | A_http | http 302 | - | - |
-| bambustudio | A_http | http 200 Selkies | - | - |
-| bazarr | A_http | http 200 Bazarr | /movies (default), /tv (default) | - |
-| beets | A_http | http 200 beets | /music (default), /downloads (optional) | - |
-| bitcoin-knots | A_http | http 200 Selkies | - | - |
-| blade-of-agony | A_http | http 200 Selkies | - | - |
-| blender | A_http | http 200 Selkies | - | - |
-| boinc | A_http | http 200 Selkies | - | - |
-| bookstack | F_noport | caddy 502 | - | managed: mariadb; generated secrets; domain/url |
-| brave | A_http | http 200 Selkies | - | - |
-| calibre | A_http | http 200 Selkies | - | - |
-| calibre-web | A_http | http 302 Redirecting... | /books (default) | - |
-| calligra | A_http | http 200 | - | - |
-| changedetection-io | A_http | http 200 Change Detection | - | - |
-| chrome | A_http | http 200 Selkies | - | - |
-| chromium | A_http | http 200 Selkies | - | - |
-| code-server | A_http | http 302 | - | - |
-| cops | A_http | http 302 | /books (default) | - |
-| craft-apps | A_http | http 200 Selkies | - | - |
-| cura | A_http | http 200 Selkies | - | - |
-| darktable | A_http | http 200 Selkies | - | - |
-| deluge | A_http | http 200 Deluge WebUI 2.2.0 | /downloads (default) | - |
-| digikam | A_http | http 200 Selkies | - | - |
-| diskover | A_http | http 302 | /data (default) | - |
-| dogwalk | F_install | pull timeout (10 min) | - | - |
-| dokuwiki | A_http | http 200 start [DokuWiki] | - | - |
-| dolphin | A_http | http 200 Selkies | - | - |
-| dosbox-staging | A_http | http 200 Selkies | - | - |
-| doublecommander | A_http | http 200 Selkies | /data (optional) | - |
-| duckstation | A_http | http 200 Selkies | - | - |
-| duplicati | F_install | missing host folder (pre-mount sweep) | /backups (optional), /source (default) | - |
-| eden | A_http | http 200 Selkies | - | - |
-| emby | F_install | missing host folder (pre-mount sweep) | /media (default) | - |
-| ferdium | A_http | http 200 Selkies | - | - |
-| filezilla | A_http | http 200 Selkies | - | - |
-| firefox | A_http | http 200 Selkies | - | - |
-| flexget | A_http | http 200 FlexGet Manager | /data (optional) | - |
-| flycast | A_http | http 200 Selkies | - | - |
-| foldingathome | A_http | http 307 | - | - |
-| freecad | F_install | pull timeout (10 min) | - | - |
-| freshrss | A_http | http 200 FreshRSS | - | - |
-| gimp | A_http | http 200 Selkies | - | - |
-| github-desktop | A_http | http 200 Selkies | - | - |
-| gitqlient | A_http | http 200 Selkies | - | - |
-| grav | A_http | http 302 | - | - |
-| gzdoom | A_http | http 200 Selkies | - | - |
-| habridge | A_http | http 200 HA Bridge | - | - |
-| handbrake | A_http | http 200 Selkies | - | - |
-| healthchecks | F_noport | caddy 502 | - | - |
-| hedgedoc | A_http | http 200 HedgeDoc - Ideas grow better together | - | managed: mariadb; domain/url |
-| heimdall | A_http | http 200 Heimdall | - | - |
-| helium | A_http | http 200 Selkies | - | - |
-| hishtory-server | F_noport | caddy 502 | - | - |
-| homeassistant | F_caddy | http 302 / caddy 400 | - | - |
-| htpcmanager | A_http | http 200 HTPC Manager | - | - |
-| inkscape | A_http | http 200 Selkies | - | - |
-| intellij-idea | A_http | http 200 Selkies | - | - |
-| jackett | A_http | http 301 | /downloads (optional) | - |
-| jellyfin | A_http | http 302 | /media (default) | - |
-| joplin | A_http | http 200 Selkies | - | - |
-| kali-linux | F_install | pull timeout (10 min) | - | - |
-| kasm | F_noport | caddy 502 | - | - |
-| kavita | A_http | http 200 Kavita | /data (default) | - |
-| kdenlive | A_http | http 200 Selkies | - | - |
-| keepassxc | A_http | http 200 Selkies | - | - |
-| kicad | A_http | http 200 Selkies | - | - |
-| kimai | F_noport | http 400 Redirecting to /en/homepage | - | managed: mariadb; generated secrets; domain/url |
-| krita | A_http | http 200 Selkies | - | - |
-| lazylibrarian | A_http | http 303 | /downloads (default), /books (default) | - |
-| ldap-auth | A_http | http 200 | - | - |
-| libreoffice | A_http | http 200 Selkies | - | - |
-| librespeed | A_http | http 200 LibreSpeed | - | - |
-| librewolf | A_http | http 200 Selkies | - | - |
-| lidarr | A_http | http 200 Lidarr | /music (default), /downloads (default) | - |
-| limnoria | F_noport | caddy 502 | - | - |
-| lm-studio | F_install | pull timeout (10 min) | - | - |
-| lollypop | A_http | http 200 Selkies | - | - |
-| lychee | A_http | http 307 Redirecting to http://127.0.0.1:9376/install/adm | /pictures (default) | managed: mariadb; domain/url |
-| mame | A_http | http 200 Selkies | /mame (optional) | - |
-| manyfold | F_noport | caddy 502 | /libraries (default) | managed: valkey; generated secrets |
-| mariadb | A_headless | headless check ok | - | shared service; generated secrets |
-| mastodon | F_noport | http 502 This page is not correct - Mastodon | - | managed: postgres, redis; generated secrets; domain/url |
-| mediaelch | A_http | http 200 Selkies | - | - |
-| medusa | A_http | http 302 | /downloads (default), /tv (default) | - |
-| melonds | A_http | http 200 Selkies | - | - |
-| minisatip | A_http | http 200 Minisatip status | - | - |
-| modrinth | A_http | http 200 Selkies | - | - |
-| mongo | - | shared service (added after sweep) | - | shared service; generated secrets |
-| msedge | A_http | http 200 Selkies | - | - |
-| mstream | A_http | http 200 mStream Music | /music (default) | - |
-| mullvad-browser | A_http | http 200 Selkies | - | - |
-| mylar3 | A_http | http 303 | /comics (default), /downloads (default) | - |
-| mysql-workbench | A_http | http 200 Selkies | - | - |
-| netbox | F_noport | http 400 Bad Request (400) | - | managed: postgres, redis; generated secrets; domain/url |
-| nextcloud | A_http | http 200 Nextcloud | - | managed: mariadb; generated secrets |
-| nginx | A_http | http 200 Welcome to our server | - | - |
-| nomacs | A_http | http 200 Selkies | - | - |
-| nzbget | A_http | http 401 | /downloads (default) | - |
-| nzbhydra2 | A_http | http 200 NZBHydra 2 | /downloads (optional) | - |
-| obsidian | A_http | http 200 Selkies | - | - |
-| ombi | A_http | http 200 Ombi | - | - |
-| onlyoffice | F_install | pull timeout (10 min) | - | - |
-| openshot | A_http | http 200 Selkies | - | - |
-| opera | F_caddy | http 200 / caddy failed Selkies | - | - |
-| orcaslicer | A_http | http 200 Selkies | - | - |
-| oscam | A_http | http 200 OSCam 2.26.11-11989 | - | - |
-| pairdrop | A_http | http 200 PairDrop \\| Transfer Files Cross-Platform. No Set | - | - |
-| pcsx2 | A_http | http 200 Selkies | - | - |
-| pelorus | A_http | http 200 Selkies | - | - |
-| phpmyadmin | A_http | http 200 phpMyAdmin | - | managed: mariadb |
-| pidgin | A_http | http 200 Selkies | - | - |
-| piwigo | A_http | http 302 | /gallery (default) | - |
-| planka | F_noport | caddy 502 | - | managed: postgres; generated secrets; domain/url |
-| plex | A_http | http 200 | /media (default) | - |
-| postgres | - | shared service (added after sweep) | - | shared service; generated secrets |
-| ppsspp | A_http | http 200 Selkies | - | - |
-| projectsend | A_http | http 302 | /data (default) | managed: mariadb; generated secrets |
-| prowlarr | A_http | http 200 Prowlarr | - | - |
-| pwndrop | A_http | http 302 | - | - |
-| pycharm | A_http | http 200 Selkies | - | - |
-| pydio-cells | F_noport | http 400 | - | - |
-| pyload-ng | A_http | http 302 Redirecting... | /downloads (default) | - |
-| qbittorrent | A_http | http 401 | /downloads (default) | - |
-| qdirstat | F_install | pull timeout (10 min) | /data (default) | - |
-| radarr | F_install | registry DNS failure on VM | /movies (default), /downloads (default) | - |
-| raneto | F_install | registry DNS failure on VM | - | - |
-| rawtherapee | F_install | registry DNS failure on VM | - | - |
-| redis | - | shared service (added after sweep) | - | shared service; generated secrets |
-| remmina | F_install | registry DNS failure on VM | - | - |
-| resilio-sync | A_http | http 301 | /downloads (optional), /sync (default) | - |
-| retroarch | A_http | http 200 Selkies | - | - |
-| rpcs3 | A_http | http 200 Selkies | - | - |
-| rustdesk | A_http | http 200 Selkies | - | - |
-| sabnzbd | A_http | http 303 | /incomplete-downloads (optional), /downloads (default) | - |
-| scummvm | A_http | http 200 Selkies | - | - |
-| sealskin | F_noport | http 400 | - | - |
-| shadps4 | A_http | http 200 Selkies | - | - |
-| shotcut | A_http | http 200 Selkies | - | - |
-| sickgear | A_http | http 200 SickGear - Loading... | /tv (default), /downloads (default) | - |
-| signal | A_http | http 200 Selkies | - | - |
-| smokeping | A_http | http 302 302 Found | - | - |
-| sonarr | A_http | http 200 Sonarr | /tv (default), /downloads (default) | - |
-| speedtest-tracker | A_http | http 302 Redirecting to http://127.0.0.1:9428/getting-sta | - | generated secrets; domain/url |
-| spotube | F_install | registry DNS failure on VM | - | - |
-| sqlitebrowser | F_install | registry DNS failure on VM | - | - |
-| steam | F_install | registry DNS failure on VM | - | - |
-| swag | F_install | registry DNS failure on VM | - | - |
-| synclounge | F_install | registry DNS failure on VM | - | - |
-| syncthing | F_install | registry DNS failure on VM | /data (default) | - |
-| tautulli | F_install | registry DNS failure on VM | - | - |
-| telegram | A_http | http 200 Selkies | - | - |
-| thelounge | A_http | http 200 The Lounge | - | - |
-| thunderbird | A_http | http 200 Selkies | - | - |
-| transmission | A_http | http 301 | /downloads (default), /watch (optional) | - |
-| tvheadend | A_http | http 302 Redirect | /recordings (default) | - |
-| ubooquity | F_noport | http 500 Error 500 Could not find matching provider (wron | /books (default), /comics (default), /files (optional) | - |
-| ungoogled-chromium | A_http | http 200 Selkies | - | - |
-| unifi-network-application | F_noport | caddy 502 | - | managed: mongo |
-| valkey | - | shared service (added after sweep) | - | shared service; generated secrets |
-| vivaldi | A_http | http 200 Selkies | - | - |
-| vlc | A_http | http 200 Selkies | - | - |
-| vscode | A_http | http 200 Selkies | - | - |
-| vscodium | A_http | http 200 Selkies | - | - |
-| vscodium-web | A_http | http 200 | - | - |
-| webcord | F_install | pull timeout (10 min) | - | - |
-| webstation | A_http | http 200 Selkies | - | - |
-| webtop | A_http | http 200 Selkies | - | - |
-| weixin | A_http | http 200 Selkies | - | - |
-| wikijs | A_http | http 200 Wiki.js Setup | - | - |
-| winegui | A_http | http 200 Selkies | - | - |
-| wireshark | A_http | http 200 Selkies | - | - |
-| wps-office | F_install | pull timeout (10 min) | - | - |
-| xbackbone | A_http | http 302 | - | - |
-| xemu | A_http | http 200 Selkies | - | - |
-| yaak | A_http | http 200 Selkies | - | - |
-| your-spotify | A_http | http 200 Your Spotify | - | managed: mongo; domain/url |
-| zen | A_http | http 200 Selkies | - | - |
-| zotero | A_http | http 200 Selkies | - | - |
-
-## Known first-run notes
-
-- `bookstack`: `APP_KEY` and MariaDB credentials are generated at install; default login is the upstream BookStack admin account.
-- `audiosilo`: upstream prints generated admin credentials to container logs only; show via `podman logs audiosilo`.
-- `nextcloud`: auto-installed through `occ maintenance:install` by the bootstrap hook; trusted domain and public URL are set on every install.
-- `projectsend`: config file and installer queries run through the bootstrap hook with generated admin/MariaDB credentials.
-- `phpmyadmin`: wired to the shared `mariadb` service; log in with `DB_USERNAME`/`DB_PASSWORD` from Credentials or another app's credentials (remote root is socket-only).
-- `mastodon`: nginx proxy header is patched by the bootstrap hook so Rails `force_ssl` sees HTTPS behind Caddy.
-- `your-spotify`: needs Spotify client ID/secret in the app settings after install.
-- `unifi-network-application`: database env comes from the shared `mongo` service; its UI is HTTPS internally, so the HTTP sweep probe can report 502. Finish the admin wizard in the browser.
-- `planka`: migrations run on start; the default admin credentials come from generated env.
-- `netbox`: migrations and superuser creation run on start from generated env and the shared PostgreSQL/Redis services.
-- `manyfold`: keeps SQLite as its database; the shared `valkey` service is required for its Redis/Valkey connection.
-- `speedtest-tracker`: `APP_KEY` and `APP_URL` are generated at install; finish setup at `/getting-started`.
-- `healthchecks`: upstream halts without `SITE_ROOT` (sweep log: `No SITE_ROOT provided, halting init`).
-- Desktop/Selkies apps start but are heavy and share the VM; OOM is a VM limit, not a Podme failure.
+- **Install script:** Debian 13+ or AlmaLinux 10 on x86_64.
+- **Binary:** static Linux amd64; the installer is not tested on other
+  distributions.
+- **Alpha warning:** behavior, configuration and data formats may change
+  between alpha releases. Back up before upgrading and read the release notes
+  when a shared service or storage format changes.

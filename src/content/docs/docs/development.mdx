@@ -65,3 +65,11 @@ cd web && bun run dev                # UI on 127.0.0.1:3000, /api proxied
 `.golangci.yml` configures `errcheck`, `govet`, `ineffassign`, `staticcheck`,
 `unused`, `revive`, `gosec`, `dupl`, and `gocritic`. Run `just lint` (requires
 [golangci-lint](https://golangci-lint.run/)).
+
+## Releases
+
+`VERSION` in `justfile` is the single source of truth. Bump it, run
+`just release-check`, commit and push `main`, then push an annotated `v<VERSION>`
+tag. The release workflow validates the tag and `VERSION`, runs checks and
+`just package`, verifies the checksum and stamped binary version, and publishes a
+normal GitHub release with `podme-linux-amd64.zip` and its `.sha256` file.

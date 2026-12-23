@@ -41,7 +41,7 @@ main.go
       │  ├─ podman.go   podme-* volume ls / rm
       │  ├─ repo.go     git clone atomic refresh · semver update check
       │  ├─ apps.go     version · ListApps · InstalledApps
-      │  ├─ backup.go   zstd|tar export / import + path-traversal protection
+      │  ├─ backup.go   zstd|tar export / import + validation, path-traversal protection and volume cleanup
       │  ├─ lock.go     flock on ~/.config/podme/.lock for mutating work
       │  ├─ stack.go    shared service registry · stack_*.go per service
       │  ├─ appenv.go   Env token resolution
@@ -442,11 +442,14 @@ file from `.lock` because installing the service takes the store lock itself.
                                           declared postgresExtensions as postgres
                                           superuser in the app database
                                 mongo: user in admin with dbOwner roles
-                                redis/valkey: ACL SETUSER ... &* +@all, then
-                                              ACL SAVE to /data/users.acl
-                                meilisearch: share the service master key
-        ⓘ database apps get their own podme_<app> database/user/password or ACL
-          user inside the one shared service; Meilisearch shares one master key
+                                redis/valkey: restricted ACL SETUSER (no admin or
+                                              dangerous commands), then ACL SAVE
+                                              to /data/users.acl
+                                meilisearch: create a per-app API key from the
+                                             service master key
+        ⓘ database apps get their own app-specific database/user/password or
+          ACL user inside the one shared service; Meilisearch gives each app a
+          scoped API key and keeps its master key on the service config
         ⓘ @stack host/port resolve to the shared Podman network alias
           (<service>) and its container port; shared services publish no host ports
         ⓘ SQL/scripts travel on stdin, passwords ride in env or stdin prompts,
@@ -742,7 +745,7 @@ declared fields reset to their manifest defaults.
   1  determine dest
      └─ if omitted, DefaultBackupPath() = ~/Podme/backup/podme.tar.zst  backup.go
   2  $ mkdir -p $(dirname <dest>)                                       0750 ✖
-  3  lock (held for the whole export)  and $ mktemp -d /tmp/podme-backup-XXXX
+  3  lock (held for the whole export)  and $ mktemp -d <dest>/.podme-backup-XXXX
   4  listVolumes(ctx, "podme-")                                     30 s  ✖
   5  ◆ no volumes → return without an archive
      └─ ✔ "No Podme volumes found to backup."
@@ -797,6 +800,7 @@ declared fields reset to their manifest defaults.
         ├─ ◆ filepath.Base(hdr.Name) != hdr.Name
         │     └─ ✖ "invalid archive entry: path traversal not allowed"
         ├─ ◆ name == "config.tar" → restoreConfigArchive(tr)
+        │     ├─ validate config.json and apps/<app>.json before writing
         │     ├─ config.json     → ~/.config/podme/config.json            0600
         │     ├─ apps/<app>.json → apps/<app>.json (the app name is validated)
         │     ├─ installed.txt   → the app list (invalid names are dropped)
@@ -807,7 +811,8 @@ declared fields reset to their manifest defaults.
         │        ⓘ An archive with config.tar fails here on a Podme too old
         │           for it, before any volume is touched.
         └─ restoreVolume(ctx, <volume>, entry)          backup.go
-           ├─ $ podman volume inspect <volume>; missing → $ podman volume create
+           ├─ $ podman volume exists <volume>; missing → $ podman volume create
+           ├─ existing idle volume → $ podman unshare rm -rf + mkdir _data
            └─ $ podman volume import <volume> -   ← Stdin = tar entry   5 min ✖
   4  $ zstd Wait → ✖ "zstd decompression"
   5  ◆ no volumes imported → ✖ "archive contains no podme volume entries"

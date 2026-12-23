@@ -1,6 +1,6 @@
 ---
 title: Overview
-description: Overview of Podme, its features and requirements.
+description: What Podme is, what it sets up for you, and what you need.
 ---
 
 :::caution
@@ -9,40 +9,49 @@ You are responsible for how you run, expose, and secure it. No warranty, no
 liability.
 :::
 
-A standalone CLI for managing local containerized applications using a
-git-backed app store. Apps are installed as user systemd units generated from
-podman quadlet files, configured with a shared domain. A small web UI ships
-inside the same binary and talks to an internal JSON API on loopback.
+Podme is a simple app manager for one Linux machine. It is built for people
+who want a home server with an app store and one-click installs, without
+running a root Docker daemon. Everything runs as your user with **rootless
+Podman**, **systemd user services** and **Caddy**.
 
+One binary contains both the command-line tool and the web UI. Behind the
+scenes it turns each app's compose file into systemd services and gives every
+app a web address on your domain.
 
-## Features
+## What Podme does for you
 
-- **First-time setup** (`setup`): installs the Caddy reverse proxy as a
-  podman quadlet systemd unit and saves the default domain
-- **Install / uninstall apps** from the store as podman quadlet systemd units
-  (`install`, `uninstall`/`remove`, `--all` removes app volumes)
-- **Domain routing**: every app is published at `<app>.<domain>` through Caddy
-- **HTTPS**: Let's Encrypt for public servers (`--tls acme`) or a local CA for
-  home servers (`--tls internal`, the default)
-- **Lifecycle control** (`start`, `stop`, `status`)
-- **Store & updates**: re-clone the app store and compare installed versions
-  (`update`); replace podmecli itself from the latest GitHub release
-  (`upgrade`)
-- **Volume management**: remove every Podme volume (`purge`)
-- **Backup / restore**: all Podme volumes plus the saved app settings in one
-  zstd archive (`backup export`, `backup import`)
-- **Configuration**: default install domain (`config set-domain`,
-  `config show-domain`), timezone for installed apps (`config set-timezone`,
-  `config show-timezone`)
-- **Web UI** (`serve`): the same operations in a browser, served from the binary
-  on loopback, including a live Resources widget with host CPU, memory, disk
-  and network usage
+- **One-click installs:** pick an app in the web UI or run `podmecli install
+  <app>`. Podme pulls the images, configures the app and starts it
+  automatically.
+- **Near-zero configuration:** default host folders under
+  `~/Podme/<app>/<folder>`, generated passwords and secrets, and shared
+  database services are created when needed.
+- **Automatic networking and HTTPS:** Caddy publishes each app at
+  `https://<app>.<domain>`. Local HTTPS works offline with Caddy's own CA, or
+  use Let's Encrypt for public servers.
+- **Rootless by default:** containers run as your Linux user and are managed
+  by systemd. There is no root daemon and no privileged port.
+- **Shared services:** MariaDB, PostgreSQL, MongoDB, Redis, Valkey and
+  Meilisearch are installed once as needed. Each app gets its own database
+  access, credentials or scoped key.
+- **Everyday management:** start, stop, update options, back up and restore,
+  inspect logs and remove apps from the web UI or CLI.
+- **Safe removal:** uninstalling an app removes its own volumes and leaves
+  host folders, shared service volumes and other apps' data alone.
 
 ## Requirements
 
-- AlmaLinux 10 or Debian 13+ x86_64 for the install script (the binary itself is static)
-- Go 1.27.0+ to build from source
-- `podman`, `systemctl --user`
-- [`podlet`](https://github.com/containers/podlet) on `PATH`
-- `zstd` (for backup export/import)
-- [Bun](https://bun.sh) only to build the web UI from source
+- Debian 13+ or AlmaLinux 10 on x86_64 for `install.sh` (the binary itself is
+  static Linux amd64; other distributions are not covered by the installer).
+- A normal user account with `sudo` for the initial package install.
+- `podman`, `podlet`, `systemctl --user`, and `zstd` for backups. `install.sh`
+  installs the missing packages.
+- Go 1.27+ and Bun only if you build Podme from source.
+
+## Next steps
+
+- [Install and update](../install/) — install Podme and set up HTTPS.
+- [Usage](../usage/) — the web UI, CLI, backups, logs and problem reports.
+- [Apps and reverse proxy](../apps/) — how apps, folders and routing work.
+- [Databases](../databases/) — how shared database services work.
+- [App compatibility](../compatibility/) — supported apps and special notes.

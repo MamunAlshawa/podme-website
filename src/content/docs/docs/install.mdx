@@ -1,85 +1,95 @@
 ---
 title: Install and update
-description: Install Podme, configure HTTPS, update and build from source.
+description: Install Podme on Debian 13+ or AlmaLinux 10, set up HTTPS, and update it.
 ---
 
 :::caution
-⚠️ Podme is an early alpha project under active development. Features,
-configuration, and data may change without notice. Back up your data and use it
-at your own risk.
+Podme is alpha software. Settings, storage layouts and volume names may change
+between releases. Back up your data before upgrading.
 :::
 
-## Install on AlmaLinux 10 or Debian 13+
+## Install with one command
+
+Run the installer as a normal user with `sudo` available. Do not run it as
+root.
+
+**Home server (local CA):**
 
 ```sh
-# home server: Caddy signs with its own local CA
 curl -fsSL https://raw.githubusercontent.com/MamunAlshawa/Podme/main/install.sh |
   bash -s -- --domain example.com --timezone Europe/Istanbul
+```
 
-# public server: Let's Encrypt certificates
+**Public server (Let's Encrypt):**
+
+```sh
 curl -fsSL https://raw.githubusercontent.com/MamunAlshawa/Podme/main/install.sh |
   bash -s -- --domain example.com --timezone Europe/Istanbul --tls acme --email you@example.com
 ```
 
-The script resolves the latest GitHub release tag, then installs `podman`,
-`git`, `zstd`, `unzip`, `curl`, `firewalld`, `tar`, and `xz` with dnf on
-AlmaLinux 10 (plus `uidmap`, `slirp4netns`, `passt`, `dbus-user-session`, and
-`ca-certificates` with apt on Debian 13+), the latest
-[podlet](https://github.com/containers/podlet) release, and the `podmecli`
-binary from that release into `~/.local/bin`. It first replaces itself with
-the `install.sh` from that same tag, so the script and the binary always come
-from one release. If a GitHub API lookup fails, it warns with the HTTP reason
-and falls back to the current installer copy or the latest release download
-URL where possible. It requires and verifies the release zip against the
-published `podme-linux-amd64.zip.sha256`, refusing to install when the checksum
-is missing, unreadable, malformed, or does not match, then prompts for the web
-UI password before starting `podmecli serve`. It sets up the Caddy proxy for the
-domain, asks for the timezone when `--timezone` is omitted, fetches the app
-store, and adds firewalld rules that forward 80 -> 1212 and 443 -> 1213. The
-same firewall setup keeps dropping external access to the legacy shared service
-ports (3306, 5432, 27017, 6379, 6380, 7700) as defense in depth; shared
-services themselves publish no host ports and live on Podme's dedicated
-`podme` Podman network. `--tls` picks the certificate mode (see below).
+Supported systems: **Debian 13+** and **AlmaLinux 10** on x86_64. The
+installer asks for the domain/timezone when they are omitted and a terminal is
+available.
 
-`~/.local/bin` is user-writable on purpose: `podmecli upgrade` replaces the
-binary in place, so it must not need root. The proxy binds `0.0.0.0`, so ports
-1212 and 1213 are reachable directly too. Run the same script again to
-reinstall.
+### What the installer does
+
+1. Installs the required packages with `apt` or `dnf`, the latest `podlet`,
+   and the latest tagged `podmecli` release.
+2. Verifies the downloaded release archive against the published SHA-256
+   checksum before installing it to `~/.local/bin/podmecli`.
+3. Prompts for the web UI password.
+4. Enables systemd lingering and sets the proxy bind to `0.0.0.0` so forwarded
+   traffic can reach Caddy.
+5. Runs `podmecli setup` with your domain, TLS mode and timezone, then fetches
+   the app store with `podmecli update`.
+6. Configures firewalld to forward ports 80 -> 1212 and 443 -> 1213, installs
+   the `podmecli-serve.service` user service and starts the web UI.
+
+Running the same script again reinstalls Podme. The web UI is served at
+`https://<domain>/`; apps are served at `https://<app>.<domain>/`.
 
 ## HTTPS
 
-`config set-tls` picks how Caddy terminates TLS, and `setup` applies it to the
-UI and to every installed app:
+Caddy terminates HTTPS for the UI and every app. Choose a mode with
+`config set-tls`, then run `setup` to apply it:
 
-| mode | behaviour |
-|---|---|
-| `internal` | Caddy's local CA. Works offline; clients warn until they trust the CA. The installer default. |
-| `acme` | Let's Encrypt via HTTP-01. Needs a public domain and ports 80/443 reaching the host. |
+| Mode | Use it for | Certificates |
+|---|---|---|
+| `internal` | Home servers and offline use | Caddy's own local CA; browsers warn until you trust it |
+| `acme` | Public servers | Let's Encrypt; the domain must resolve to the host and ports 80/443 must reach the proxy |
 
-HTTPS is always on: every site is served on 1213 and 1212 redirects to it.
+HTTPS is always used on port 1213; port 1212 redirects HTTP to HTTPS.
 
 ```sh
 podmecli config set-tls internal
 podmecli setup
 ```
 
-In `internal` mode Caddy creates its authority on the first certificate, so
-visit the UI over https once, then export and trust it:
+In `internal` mode Caddy creates its local CA the first time it issues a
+certificate. Visit the UI over HTTPS once, then export and trust the CA:
 
 ```sh
 podmecli tls ca --out podme-local-ca.crt
-sudo cp podme-local-ca.crt /etc/pki/ca-trust/source/anchors/
-sudo update-ca-trust                 # AlmaLinux/Fedora
 ```
 
-On Debian use `/usr/local/share/ca-certificates` with
-`update-ca-certificates`; on macOS and Windows import the file into the system
-trust store; on Android and iOS install it as a profile. Browsers that do not
-trust the CA still accept each site after a warning.
+On **AlmaLinux**:
 
-`acme` mode asks Let's Encrypt for a certificate per host, so the domain must
-resolve to this host and 80/443 must reach the proxy (the installer forwards
-them with firewalld). The account email is optional but gets expiry notices:
+```sh
+sudo cp podme-local-ca.crt /etc/pki/ca-trust/source/anchors/
+sudo update-ca-trust
+```
+
+On **Debian**:
+
+```sh
+sudo cp podme-local-ca.crt /usr/local/share/ca-certificates/
+sudo update-ca-certificates
+```
+
+On macOS, Windows, Android or iOS, import the certificate into the system or
+browser trust store.
+
+For `acme`, set `--tls acme` and an email during install, or later:
 
 ```sh
 podmecli config set-tls acme
@@ -87,54 +97,42 @@ podmecli config set-email you@example.com
 podmecli setup
 ```
 
-`config set-acme-staging on` switches to the Let's Encrypt staging directory,
-whose certificates are untrusted, to test issuance without spending production
-quota. Turn it off afterwards.
+`config set-acme-staging on` uses the Let's Encrypt staging directory for
+testing; turn it off afterwards.
 
-`config set-scheme` overrides the scheme the UI and `status` print. It only
-matters for a deployment that re-terminates TLS in front of Caddy.
-
-## Updating
+## Update Podme
 
 ```sh
-podmecli upgrade --check   # compare with the latest GitHub release
-podmecli upgrade           # download and replace this binary
+podmecli upgrade --check   # check for a newer release
+podmecli upgrade           # download, replace the binary, restart the UI service
 ```
 
-Releases are tagged `v<version>` (for example `v0.0.11-alpha`) and the
-installer always reads the latest tag. Every release must publish
-`podme-linux-amd64.zip.sha256`; `podmecli upgrade` fails closed when the
-checksum is missing or does not match. The web UI offers the same check under
-Settings -> Podme and restarts the active `podmecli-serve` service
-automatically; CLI `podmecli upgrade` does the same and waits for the new
-version to report healthy. A manually started `podmecli serve` outside systemd
-is not restarted. Existing alpha installs from before the dedicated Podme network
-should reinstall the shared service apps and their dependent apps so their
-units join `podme.network` and stop publishing host ports.
+`upgrade` is only for the `podmecli` binary. It verifies the release checksum,
+replaces `~/.local/bin/podmecli`, and restarts an active `podmecli-serve`
+service. The web UI also has **Check for updates** under Settings.
 
-Releasing is tag-driven: bump `VERSION` in the justfile, run `just
-release-check`, commit and push `main`, then push an annotated `v<VERSION>` tag.
-GitHub Actions (`.github/workflows/release.yml`) builds the UI and static binary,
-verifies the checksum and stamped version, and publishes the normal GitHub
-release with `podme-linux-amd64.zip` and `podme-linux-amd64.zip.sha256`. Do not
-upload local `dist/` assets or mark alpha tags as prereleases.
-
-## Install from source
+To refresh the app store and see available app versions:
 
 ```sh
-just build          # Go only; the binary serves a "UI not built" placeholder
+podmecli update
+```
+
+`update` only refreshes the store and reports available updates. It does not
+change running apps. Updating an app is done by reinstalling it; existing
+alpha installs may need shared service apps and their dependent apps
+reinstalled after major networking or security changes.
+
+## Build from source
+
+Go 1.27+ and [Bun](https://bun.sh) are needed to build the binary with the
+embedded web UI:
+
+```sh
+git clone https://github.com/MamunAlshawa/Podme.git
+cd Podme
+just build-ui     # builds the Nuxt UI and the Go binary
 ./podmecli version
 ```
 
-To embed the web UI you need [Bun](https://bun.sh):
-
-```sh
-just build-ui       # Nuxt build + Go build -> single binary with the UI
-```
-
-A production build (strips symbols, lowers the log level to warnings and errors,
-and always embeds the UI):
-
-```sh
-just build-prod
-```
+`just build` builds only the Go binary with the current embedded UI. See
+[Development](../development/) for the full build, lint and release commands.

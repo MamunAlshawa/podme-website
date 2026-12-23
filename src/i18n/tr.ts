@@ -5,8 +5,8 @@ export const tr: Dict = {
   "dir": "ltr",
   "path": "/tr/",
   "meta": {
-    "title": "Podme: systemd servisleri olarak kendi uygulamalarınız",
-    "description": "Podme linuxserver.io uygulamalarını kullanıcı systemd birimlerine çevirir, app.alanadiniz adresinde HTTPS ile yayınlar, host klasörlerinizi bağlar ve CLI ile web arayüzünü tek ikili dosyada tutar."
+    "title": "Podme: rootless Podman ile tek tıkla kendi uygulamalarınız",
+    "description": "Podme, kendi uygulamalarınızı tek bir Linux makinesine tek tıkla kurar; rootless Podman, systemd ve otomatik Caddy ağ ve HTTPS yönetimi kullanır."
   },
   "labels": {
     "skip": "İçeriğe geç",
@@ -22,141 +22,187 @@ export const tr: Dict = {
     "features": "Özellikler",
     "store": "Mağaza",
     "how": "Nasıl çalışır",
-    "podman": "Podman",
+    "podman": "Podman ve Docker",
+    "casaos": "CasaOS",
     "status": "Durum",
     "github": "GitHub",
     "goals": "Hedefler"
   },
   "hero": {
     "status": "alfa sürüm",
-    "title": "Kendi uygulamalarınız, systemd servisleri olarak.",
-    "subHtml": "Podme compose dosyasını okur, <code>podlet</code>'e verir ve <code>systemctl</code> ile inceleyebileceğiniz kullanıcı birimleri bırakır. 186 LinuxServer.io uygulaması, bildirilen ana klasörler ve CLI ile web arayüzünü içeren tek ikili dosya, kendi kullanıcı hesabınızda çalışır.",
-    "requires": "Linux · rootless podman · podlet · systemd --user · linger",
-    "note": "Kurulum: AlmaLinux 10 x86_64. Diğer dağıtımlar denenmedi."
+    "title": "Rootless Podman üzerinde tek tıkla kendi uygulamalarınız.",
+    "subHtml": "Podme, tek bir Linux makinesi için basit bir uygulama yöneticisidir. Uygulamaları tek mağazadan kurun; klasörleri, parolaları, paylaşılan veritabanlarını, ağı ve HTTPS'i <strong>rootless Podman</strong> ve <strong>Caddy</strong> ile Podme halleder.",
+    "requires": "Debian 13+ veya AlmaLinux 10 · rootless Podman · systemd kullanıcı servisleri · Caddy",
+    "note": "Tek komut Podme, Caddy ve web arayüzünü kurar. Alfa yazılım: verilerinizi yedekleyin."
   },
   "unit": {
     "srOnly": "Oluşturulmuş bir systemd pod birimi",
     "file": "nextcloud.pod",
-    "comment": "# podman-compose.yml dosyasından",
+    "comment": "# uygulamanın compose dosyasından oluşturuldu",
     "unit": "[Unit]",
     "description": "Description=Podman nextcloud.pod",
     "wants": "Wants=network-online.target",
     "after": "After=network-online.target",
     "pod": "[Pod]",
-    "port80": "PublishPort=9120:80",
+    "port80": "PublishPort=127.0.0.1:9120:80",
     "install": "[Install]",
     "wanted": "WantedBy=default.target",
-    "captionHtml": "Uygulamanın compose dosyasından <code>podlet</code> tarafından yazılır. Tek pod, systemd’nin başlattığı tek birim. Host ağını kullanan uygulamalar düz konteynerdir."
+    "captionHtml": "Podme her uygulamayı bir systemd kullanıcı servisine çevirir. systemd açılışta başlatır ve gerektiğinde yeniden başlatır."
   },
   "interfaces": {
-    "title": "CLI veya web arayüzü, aynı ikili",
-    "leadHtml": "Podme tek bir statik ikili olarak gelir. Komut <code>podmecli</code>; web arayüzü, tıklamayı tercih ettiğiniz işlemler için aynı ikilinin sunduğu sayfa.",
+    "title": "Web arayüzünü veya CLI'yı kullanın",
+    "leadHtml": "İkisi de tek bir ikili dosyada. Web arayüzünden tıklayın veya aynı işleri <code>podmecli</code> ile betikleyin.",
     "cliTitle": "Komut satırı",
-    "cliBody": "Kabuktan kurun, başlatın, durdurun, kaldırın, yedekleyin ve yükseltin. Betiklenebilir; web arayüzündeki her işlem bu komutlardan birine karşılık gelir.",
+    "cliBody": "Kurulum, başlatma, durdurma, kaldırma, yedekleme ve güncellemeyi terminalden yapın. Web arayüzündeki her işlem bir komuta karşılık gelir.",
     "cliCommand": "podmecli install nextcloud",
     "uiTitle": "Web arayüzü",
-    "uiBodyHtml": "<code>podmecli serve</code> çıplak alan adında parola korumalı tek sayfalık bir arayüz sunar. Kurulum betiği (veya serve) sunucu başlamadan önce arayüz parolasını sorar; ilk oturum açışta timezone sorulur. Ana sayfa kurulu uygulamaları ve canlı sunucu kaynaklarını gösterir, Apps mağazayı ve kurulum akışını bir pencerede açar, Settings ise alan adı, TLS, bind, timezone, mağaza yenileme, güncellemeler, yedekleme ve purge işlemlerini bir pencerede kapsar."
+    "uiBodyHtml": "Web arayüzünü açın, bir uygulamada <strong>Install</strong> düğmesine tıklayın; çalışan varsayılanlarla başlar. Uygulamaları, ayarları, yedekleri ve güncellemeleri aynı sayfadan yönetin."
   },
   "why": {
-    "title": "Kendi sunucunda barındırmak tutkal işidir.",
-    "p1": "Her uygulama kendi kurulum betiğini, kendi portunu, kendi ters vekil ayarını ve yeniden başlatmadan sonra geri gelme yöntemini getirir. Zor olan, bu tutkalı tutarlı tutmak ve altı ay sonra nasıl yapılandırıldığını hatırlamak.",
-    "p2": "Podme tutkalı bir kez sahiplenir: git tabanlı bir mağaza, tek alan adı, tek TLS hikayesi, tek yükseltme yolu ve bir şey bozulduğunda bakılacak tek yer. Uygulamalar compose dosyası olarak gelir, bildiğiniz araçlarla inceleyebileceğiniz systemd birimleri olarak kalır."
+    "title": "Kendi sunucunda barındırmak hafta sonu projesi olmamalı.",
+    "p1": "Her kendi barındırılan uygulama kendi kurulum adımlarını, portlarını, ters vekil kurallarını ve yedekleme ayrıntılarını getirir. Bunları bir araya getirmek zaman alır ve altı ay sonra neyin değiştiğini hatırlamak zordur.",
+    "p2": "Podme bu kurulumu bir kez sahiplenir: tek mağaza, tek alan adı, otomatik HTTPS, paylaşılan veritabanı servisleri ve uygulamaları başlatıp durduracağınız, yedekleyeceğiniz veya kaldıracağınız tek yer."
+  },
+  "casaos": {
+    "title": "CasaOS'tan mı geliyorsunuz?",
+    "lead": "Podme aynı tür kullanıcı için yapıldı: basit bir uygulama mağazası ve tek tıkla kurulum isteyen bir ev sunucusu kullanıcısı. Ana fark altta çalışan sistemdir.",
+    "note": "Podme alfa aşamasındadır ve tek kullanıcı ile tek Linux makinesine odaklanır. Rootless Podman ana makineyi korur, ancak uygulamalar yine aynı kullanıcı hesabını paylaşır; güvenmediğiniz uygulamaları ayrı bir makinede çalıştırın.",
+    "table": {
+      "caption": "CasaOS ve Podme farkları",
+      "casaos": "CasaOS",
+      "podme": "Podme",
+      "rows": [
+        {
+          "label": "uygulama deneyimi",
+          "casaos": "Uygulama mağazası ve tek tıkla kurulum içeren web arayüzü.",
+          "podme": "Tek mağazalı web arayüzü ve CLI, tek tıkla kurulum. Uygulamalar mantıklı varsayılanlarla otomatik başlar."
+        },
+        {
+          "label": "konteyner çalışma zamanı",
+          "casaos": "Genellikle root yetkileriyle çalışan Docker Engine servisi.",
+          "podme": "Rootless Podman. Root servisi yok; konteynerler Linux kullanıcınız olarak çalışır."
+        },
+        {
+          "label": "başlangıç ve yeniden başlatma",
+          "casaos": "Docker yeniden başlatma kuralları servis tarafından uygulanır.",
+          "podme": "Kullanıcı systemd servisleri systemd tarafından yönetilir ve açılışta başlayacak şekilde etkinleştirilir."
+        },
+        {
+          "label": "ağ ve HTTPS",
+          "casaos": "Uygulamalar ve ters vekil veya TLS kurulumu ayrı ayrı yapılandırılır.",
+          "podme": "Caddy dahildir. Her uygulama otomatik olarak https://<app>.<domain> adresinde yayınlanır."
+        },
+        {
+          "label": "yapılandırma",
+          "casaos": "Uygulamalar, klasörler, parolalar ve servisler tek tek ayarlanır.",
+          "podme": "Varsayılan klasörler, parolalar, paylaşılan veritabanları ve ağ sizin için oluşturulur."
+        }
+      ]
+    }
   },
   "podman": {
-    "title": "Neden Docker değil Podman",
-    "lead": "Docker iyi bir konteyner çalışma zamanıdır; yalnızca sunucunun merkezine root bir daemon koyar. Bu proje, uygulamaları kendi kullanıcınız olarak, birlikte kullandığınız bir makinede çalıştırmakla ilgili; çalışma zamanı bu modele uymak zorunda. İmajlar aynı OCI imajları, mağaza dosyaları da sıradan compose dosyaları.",
+    "title": "Docker yerine neden Podman?",
+    "lead": "Podman, Docker ile aynı OCI konteynerlerini çalıştırır. Fark çalışma biçimidir: Podman'da root servisi yoktur ve normal bir Linux kullanıcı hesabı ile systemd ile uyumludur.",
     "table": {
-      "caption": "Podme için önemli olan Docker ve Podman farkları",
+      "caption": "Podme için önemli Docker ve Podman farkları",
       "docker": "Docker",
       "podman": "Podman",
       "rows": [
         {
           "label": "süreç modeli",
           "dockerHtml": "<code>dockerd</code> root olarak çalışır ve tüm konteynerleri sahiplenir",
-          "podman": "daemon yok; her konteyner systemd tarafından başlatılan ve denetlenen bir alt süreç"
+          "podman": "servis yok; her konteyner systemd tarafından başlatılır ve denetlenir"
         },
         {
           "label": "yetkiler",
           "dockerHtml": "varsayılan olarak root; <code>docker</code> grubu root ile eşdeğer",
-          "podman": "kullanıcı ad alanları ve alt kimlikler sayesinde varsayılan olarak rootless"
+          "podman": "kullanıcı ad alanları ve alt kullanıcı kimlikleriyle varsayılan olarak rootless"
         },
         {
-          "label": "yeniden başlatma",
-          "docker": "yeniden başlatma politikalarını daemon uygular",
-          "podmanHtml": "<code>~/.config/containers/systemd</code> altındaki Quadlet birimleriyle systemd uygular"
+          "label": "yeniden başlatma ve açılış",
+          "docker": "yeniden başlatma kurallarını servis uygular",
+          "podmanHtml": "systemd bunları <code>~/.config/containers/systemd</code> altındaki Quadlet dosyalarıyla uygular"
         },
         {
-          "label": "sunucu durumu",
-          "dockerHtml": "<code>/var/lib/docker</code> altında, root sahipliğinde imajlar ve konteynerler",
-          "podman": "ev dizininiz altında, sizin ve subuid aralığınızın sahipliğinde"
+          "label": "ana makine durumu",
+          "dockerHtml": "imajlar ve konteynerler root sahipliğinde <code>/var/lib/docker</code> altında",
+          "podman": "ev dizininizde, sizin ve alt kullanıcı aralığınızın sahipliğinde"
         },
         {
           "label": "entegrasyon",
-          "docker": "compose eklentisi, socket API’si, systemd için sarmalayıcı veya üretilmiş birim gerekir",
-          "podmanHtml": "<code>podlet</code> compose’u yerel birimlere çevirir; podlar ağ ad alanını paylaşır"
+          "docker": "compose eklentisi ve soket API'si; systemd genellikle bir sarmalayıcı ister",
+          "podmanHtml": "<code>podlet</code> compose dosyalarını yerel systemd birimlerine çevirir"
         }
       ]
     },
-    "rootlessTitle": "Rootless, somut olarak",
+    "rootlessTitle": "Rootless neden önemli?",
     "rootless": [
       {
-        "lead": "Konteynerdeki root sizsiniz.",
-        "body": "Çekirdek, konteyner içindeki UID 0’ı dışarıda sizin UID’nize eşler. Kendini root sanan bir süreç, sahibi olmadığınız dosyalara yine dokunamaz."
+        "lead": "Root servisi yok.",
+        "body": "Docker normalde tüm konteynerleri yöneten root yetkili bir servis çalıştırır. Podme rootless Podman kullanır; korunması gereken sürekli açık bir root süreci yoktur."
       },
       {
-        "lead": "Sunucuda root sahipli dosya kalmaz.",
-        "bodyHtml": "Servisler bağlama noktalarına sizin olarak yazar; imajlar ve konteynerler <code>/var/lib</code> yerine <code>~/.local/share/containers</code> altında durur."
+        "lead": "Konteynerler siz olarak çalışır.",
+        "bodyHtml": "Konteyner içindeki root, normal Linux kullanıcınıza eşlenir. Dosyalar root sahipliğinde değil, ev dizininizde kalır."
       },
       {
-        "lead": "Korunacak bir daemon yok.",
-        "body": "Grup üyeliği sunucu denetimi anlamına gelen root sahipli bir socket yok. Uzun süre çalışan tek süreçler, systemd’nin sizin için başlattıkları."
+        "lead": "systemd uygulamaları denetler.",
+        "body": "Her uygulama bir kullanıcı servisidir. Açılışta başlar, gerektiğinde yeniden başlar ve systemctl --user ile incelenebilir."
       },
       {
-        "lead": "Ayrıcalıklı portlar başka yerde halledilir.",
-        "body": "1024 altındaki portlar hiç bağlanmaz: Caddy 1212 ve 1213’ü dinler, güvenlik duvarınız 80 ve 443’ü oraya yönlendirir."
+        "lead": "Ayrıcalıklı port yok.",
+        "body": "Caddy 1212 ve 1213 numaralı ayrıcalıksız portları dinler. Güvenlik duvarınız 80 ve 443 portlarını bunlara yönlendirir."
       }
     ],
-    "limitHtml": "<strong>Rootless, size karşı bir sandbox değildir.</strong> Her uygulama aynı kullanıcı olarak çalışır; ele geçirilen bir uygulama diğerinin verilerini ve sizin dosyalarınızı okuyabilir. Podme konteynerin sunucuya yapabileceklerini azaltır, uygulamaları birbirinden ayırmaz. Güvenmediğiniz uygulamaları ayrı bir sunucuya veya sanal makineye koyun."
+    "limitHtml": "<strong>Rootless, uygulamalar arasında bir korumalı alan değildir.</strong> Tüm uygulamalar aynı Linux kullanıcısı olarak çalışır; ele geçirilen bir uygulama diğer uygulamaların verilerine ve dosyalarınıza erişebilir. Podme bir konteynerin ana makinede yapabileceklerini azaltır; uygulamaları birbirinden yalıtmaz. Güvenmediğiniz uygulamaları ayrı bir makinede veya VM'de çalıştırın."
   },
   "how": {
-    "title": "Bir kurulum nasıl işler",
-    "lead": "Altı adım, her biri elle yeniden çalıştırabileceğiniz bir komut.",
+    "title": "Kurulum nasıl çalışır?",
+    "lead": "Podme'yi bir kez ayarlayın. Sonrasında bir uygulamayı kurmak web arayüzünde tek tıkla veya tek komutla olur.",
     "steps": [
       {
         "cmd": "podmecli setup --domain example.com --timezone Europe/Istanbul",
-        "text": "Alan adını ve timezone değerini kaydeder, Caddy’yi loopback portlarında kullanıcı birimi olarak kurar ve atlanırsa terminalde timezone sorar. TLS varsayılan olarak yerel CA, --tls acme ile Let’s Encrypt."
+        "text": "Alan adınızı ve saat diliminizi kaydedin. Podme Caddy'yi kurar ve varsayılan olarak yerel HTTPS ayarlar; --tls acme ile Let's Encrypt kullanılır."
       },
       {
         "cmd": "podmecli update",
-        "text": "186 uygulamalı mağazayı git ile ~/.cache/podme içine klonlar. Her uygulama bir dizindir: compose dosyası, meta veri ve simge."
+        "text": "Uygulama mağazasını indirin veya yenileyin. Mağaza her uygulamayı, imajını, portunu ve varsayılan klasörlerini listeler."
       },
       {
         "cmd": "podmecli install jellyfin",
-        "text": "Compose dosyasını ve podme-app.json içindeki Env değerlerini okur, ~/Podme/jellyfin/media klasörünü oluşturur, tüm imajları bir kez çeker, gerektiğinde sır üretir veya paylaşılan bir veritabanı servisi hazırlar ve uygulamayı başlatır."
-      },
-      {
-        "cmd": "podlet compose",
-        "text": "Compose’u ~/.config/containers/systemd altında Quadlet dosyalarına çevirir. Kabuk betiği yerine systemd denetleyici olur."
+        "text": "Bir uygulama seçin. Podme imajlarını çeker, varsayılan klasörleri oluşturur, parolaları üretir, gereken paylaşılan veritabanını hazırlar ve uygulamayı başlatır."
       },
       {
         "cmd": "systemctl --user",
-        "text": "Uygulama tek pod olarak çalışır, hata durumunda yeniden başlar ve [Install] WantedBy=default.target taşıdığı için yeniden açılıştan sonra geri gelir."
+        "text": "Her uygulama bir kullanıcı systemd servisi olarak çalışır. Yeniden başlatmadan sonra tekrar başlar ve diğer servisler gibi durdurulup başlatılabilir."
       },
       {
         "cmd": "caddy reload",
-        "text": "conf.d/<app>.caddy yazar, 127.0.0.1’e vekillik eder ve unix socket üzerinden yeniden yükler. Uygulama https://nextcloud.example.com adresinde yanıt verir."
+        "text": "Caddy yeni yolu alır ve uygulamayı HTTPS hazır halde https://<app>.<domain> adresinde sunar."
       }
     ]
   },
   "store": {
-    "title": "Mağaza üretilen bir git deposudur",
-    "leadHtml": "186 linuxserver.io uygulaması tek manifestte yaşar. <code>podmecli store gen</code> her compose dosyasını, <code>Env</code> eşlemesiyle birlikte <code>podme-app.json</code> dosyasını ve simgeyi üretir; üretilen dosyaları değil manifesti düzenleyin.",
-    "noteHtml": "<code>podmecli update</code> yeni sürümleri getirir. Çalışanı değiştiren tek komut <code>podmecli install</code>; gerekli host klasörleri varsayılan yolla otomatik oluşturulur.",
+    "title": "Tek mağaza, 190 uygulama",
+    "leadHtml": "Resmi mağazada <strong>190 kendi barındırılan uygulama</strong> bulunur. Çoğu LinuxServer.io imajı kullanır; Immich, Karakeep ve Linkwarden gibi uygulamalar resmi üst kaynak imajlarını kullanır.",
+    "noteHtml": "<code>podmecli update</code> mağazayı yeniler. Çalışanları değiştiren tek komut <code>podmecli install</code>'dır; gereken ana klasörler varsayılan yollarla otomatik oluşturulur.",
     "appsLabel": "Mağazadan seçili uygulamalar",
     "apps": [
       {
         "name": "nextcloud",
-        "role": "dosya ve eşitleme"
+        "role": "dosyalar ve eşitleme"
+      },
+      {
+        "name": "immich",
+        "role": "fotoğraf ve video"
+      },
+      {
+        "name": "karakeep",
+        "role": "aramalı yer imleri"
+      },
+      {
+        "name": "linkwarden",
+        "role": "yer imi yöneticisi"
       },
       {
         "name": "jellyfin",
@@ -175,20 +221,8 @@ export const tr: Dict = {
         "role": "indirmeler"
       },
       {
-        "name": "calibre-web",
-        "role": "e-kitap kütüphanesi"
-      },
-      {
         "name": "homeassistant",
         "role": "ev otomasyonu"
-      },
-      {
-        "name": "code-server",
-        "role": "uzak VS Code"
-      },
-      {
-        "name": "mariadb",
-        "role": "veritabanı"
       },
       {
         "name": "rustdesk",
@@ -197,151 +231,151 @@ export const tr: Dict = {
     ]
   },
   "lifecycle": {
-    "title": "Yedekleme, yükseltme, kaldırma",
+    "title": "Yedekler, güncellemeler ve kaldırma",
     "items": [
       {
         "cmd": "podmecli backup export",
-        "bodyHtml": "Tutarlı anlık görüntü için önce tüm uygulamaları durdurur ve durdurulmuş bırakır. <code>podmecli backup import</code> geri yükler; host klasörleri silinmez."
+        "bodyHtml": "Tutarlı bir anlık görüntü için uygulamaları durdurur ve birimlerini ve ayarlarını kaydeder. <code>backup import</code> arşivi doğrular ve geri yükler. Ana klasörler silinmez."
       },
       {
         "cmd": "podmecli upgrade",
-        "bodyHtml": "Sürüm checksum’ını doğrular, ikiliyi en son etiketli sürümle değiştirir ve öncekini <code>podmecli.old</code> olarak saklar. Uygulamalar kendiliğinden asla yükseltilmez."
+        "bodyHtml": "En son sürümü indirir, sağlama toplamını doğrular, ikili dosyayı değiştirir ve gerektiğinde etkin web servisini yeniden başlatır. Uygulamalar kendi kendine güncellenmez."
       },
       {
         "cmd": "podmecli uninstall myapp --all",
-        "bodyHtml": "Birimi, önbellek dizinini ve <code>podme-</code> disk birimlerini kaldırır; host klasörlerine dokunulmaz."
+        "bodyHtml": "Uygulamayı ve kendi birimlerini durdurup kaldırır. Diğer uygulamaların verileri, paylaşılan servis birimleri ve ana klasörler korunur."
       }
     ]
   },
   "inside": {
-    "title": "Kaputun altında",
-    "leftTitle": "Tek ikili, gerçek dosyalar",
+    "title": "İncelemesi kolay",
+    "leftTitle": "Tek ikili, düz dosyalar",
     "left": [
-      "Nuxt SPA’sı gömülü bir Go ikili dosyası. Tarayıcı, uygulamalarınızı kuran süreçle konuşur.",
-      "Loopback’te Echo API’si, 1212 ve 1213’te Caddy, TCP portu yerine unix socket üzerinde yönetim soketi.",
-      "Hiçbir şey veritabanında durmaz. Durum, okuyabileceğiniz, yedekleyebileceğiniz ve silebileceğiniz dosyalardır."
+      "CLI ve web arayüzü tek bir Go ikilisidir. Tarayıcı, uygulamalarınızı yöneten aynı süreçle konuşur.",
+      "Ayarlarınız ev dizininizde düz JSON dosyalarıdır; okumak ve yedeklemek kolaydır.",
+      "Web trafiğini ve HTTPS'i Caddy yönetir. Başlatma ve yeniden başlatmayı systemd yapar."
     ],
-    "pathsTitle": "Neler nerede",
+    "pathsTitle": "Dosyalar nerede?",
     "paths": [
       {
         "value": "~/.config/podme",
-        "label": "yapılandırma, kimlik, Caddy siteleri"
+        "label": "yapılandırma, kimlik doğrulama, Caddy siteleri"
       },
       {
         "value": "~/.config/podme/apps/<app>.json",
-        "label": "uygulama başına host klasörleri ve env değerleri"
+        "label": "uygulama başına ana klasörleri ve env değerleri"
       },
       {
         "value": "~/.cache/podme",
-        "label": "mağaza klonu, uygulama önbelleği, birim kaydı"
+        "label": "mağaza kopyası, uygulama önbelleği, birim kaydı"
       },
       {
         "value": "~/.config/containers/systemd",
-        "label": "üretilen Quadlet birimleri"
+        "label": "oluşturulan Quadlet birimleri"
       },
       {
         "value": "~/Podme/<app>",
-        "label": "varsayılan host klasörleri"
+        "label": "varsayılan ana klasörleri"
       },
       {
         "value": "podme-<app>",
-        "label": "adlandırılmış disk birimleri"
+        "label": "adlandırılmış birimler"
       }
     ],
-    "rightTitle": "Onu ne korur",
+    "rightTitle": "Varsayılan güvenlik",
     "right": [
-      "bcrypt parola özeti ve parola değişince döndürülen bir sırla imzalanan HMAC oturum çerezi.",
-      "Dakikada beş başarısız giriş (genel), sonra 429.",
-      "API varsayılan olarak loopback’e bağlanır; değişiklikler X-Podme-Request başlığı ister, böylece rastgele bir site ona istek gönderemez.",
-      "İstek başına tek journald satırı; hatalar warn ve error seviyesinde, gövde veya çerez yok."
+      "Parola korumalı web arayüzü; bcrypt özeti ve imzalı oturum çerezi kullanır.",
+      "Giriş denemeleri sınırlandırılır; bir dakikada beş hata kısa süreli kilit başlatır.",
+      "API varsayılan olarak loopback dinler; değiştiren istekler özel bir başlık ister, böylece başka bir web sitesi bunları tetikleyemez.",
+      "Günlükler makinenizde kalır. İstek gövdeleri, çerezler ve parolalar kaydedilmez."
     ]
   },
   "targets": {
-    "builtTitle": "Kimin için",
+    "builtTitle": "Kimler için",
     "built": [
-      "Tek kullanıcı, tek Linux sunucu: ev laboratuvarı, VPS, küçük ofis sunucusu.",
-      "Rootless podman ve systemctl --user. Hiçbir şey root olarak çalışmaz, ayrıcalıklı port bağlanmaz.",
-      "Bir birim dosyasını güvenmeden önce okuyanlar.",
-      "Küratörlü mağaza: kesin etiketlere sabitlenmiş 186 LinuxServer.io uygulaması tek manifestten üretilir ve host klasörü yuvalarını bildirir."
+      "Tek kullanıcı ve tek Linux makinesi: ev sunucusu, mini PC, VPS veya küçük ofis makinesi.",
+      "CasaOS veya Docker Compose'dan gelip rootless Podman üzerinde tek tıkla uygulama isteyenler.",
+      "x86_64 üzerinde Debian 13+ ve AlmaLinux 10.",
+      "Otomatik varsayılanlarla 190 uygulamalık seçilmiş bir mağaza."
     ],
-    "notTitle": "Kimin için değil",
+    "notTitle": "Kimler için değil",
     "not": [
-      "Kümeler, zamanlama veya birden fazla makine gerektiren her şey.",
-      "Çok kiracılı barındırma. Her uygulama tek kullanıcıyı ve pod başına tek ağ ad alanını paylaşır.",
-      "macOS veya Windows sunucular. Tüm yaşam döngüsü kullanıcı systemd’si.",
-      "Pazar yeri. Uygulamalar tek mağazadan gelir ve update yalnızca sürümleri bildirir."
+      "Kümeler, birden çok sunucu veya zamanlama.",
+      "Çok kiracılı barındırma.",
+      "macOS veya Windows ana makineleri.",
+      "Aynı makinede güvenilmeyen uygulamalar: rootless Podman uygulamaları birbirinden yalıtmaz."
     ]
   },
   "status": {
     "title": "Durum",
-    "p1": "Alfa. Sürümler etiketlenir, statik ikili olarak derlenir ve GitHub’da yayınlanır. Yapılandırma, disk yerleşimi ve birim adları sürümler arasında geçiş yapılmadan değişebilir; yükseltmeden önce yedek alın.",
-    "p2": "Şimdiden olanlar: sunucu başlamadan önce parola soran ve timezone sihirbazı olan parola korumalı web arayüzü, Caddy üzerinden TLS, 186 uygulamalı katalog, otomatik host klasörleri, üretilen sırlar, desteklenen her veritabanı motoru için tek paylaşılan servis (MariaDB, PostgreSQL, MongoDB, Redis ve Valkey), kurulumda imaj çekme ve otomatik başlatma, yedek dışa aktarma, yeniden açılışa dayanıklı Quadlet birimleri, checksum’lı sürümler, yükseltmede geri dönüş kopyası ve mağaza kayma kontrolü.",
-    "cta": "GitHub’da README’yi okuyun"
+    "p1": "Podme alfa yazılımdır. Ayarlar, depolama düzeni ve birim adları sürümler arasında değişebilir; yükseltmeden önce yedek alın.",
+    "p2": "Şimdiden içerilenler: tek tıkla kurulum ve otomatik başlatma, rootless Podman, otomatik Caddy yönlendirmesi ve HTTPS, Debian 13+ ve AlmaLinux 10 kurulum betikleri, 190 uygulamalık mağaza, yedekler, paylaşılan veritabanı servisleri, düzenlenebilir uygulama ayarları ve web arayüzü.",
+    "cta": "GitHub'da README'yi okuyun"
   },
   "footer": {
-    "alphaHtml": "<strong>Alfa.</strong> Kırıcı değişiklikler ve veri kaybı olabilir; verilerinizi yedekleyin. Nasıl çalıştırdığınız, açtığınız ve güvenceye aldığınız sizin sorumluluğunuzdadır. Garanti yok, sorumluluk yok.",
+    "alphaHtml": "<strong>Alfa.</strong> Yıkıcı değişiklikler ve veri kaybı olabilir; verilerinizi yedekleyin. Nasıl çalıştırdığınızdan, dışarı açtığınızdan ve güvenliğinden siz sorumlusunuz. Garanti yok, sorumluluk yok.",
     "source": "Kaynak",
     "store": "Uygulama mağazası",
     "adding": "Uygulama ekleme",
     "docs": "Belgeler"
   },
   "features": {
-    "title": "Gerçek bir ev sunucusu için",
-    "lead": "İlk kurulum akşamını kurtaran küçük kolaylıklar.",
+    "title": "Neler alırsınız?",
+    "lead": "Varsayılanlar kurulum işini halleder, böylece uygulamaları kullanmaya başlayabilirsiniz.",
     "items": [
       {
-        "title": "186 sabitlenmiş uygulama",
-        "body": "Tek bir linuxserver.io manifestinden üretilir: kesin imaj etiketleri, portlar, simgeler ve host klasörü tanımları."
+        "title": "Tek tıkla kurulum",
+        "body": "Web arayüzünde bir uygulama seçin veya podmecli install çalıştırın. İndirilir, yapılandırılır ve otomatik başlatılır."
       },
       {
-        "title": "Tek tık kurulum",
-        "body": "Kurulum imajları çeker, klasörleri oluşturur, sırları üretir, gerektiğinde paylaşılan veritabanı servislerini hazırlar ve uygulamayı başlatır."
+        "title": "Tek mağazada 190 uygulama",
+        "body": "Sabitlenmiş imajlar, simgeler, portlar ve ana klasörü kurallarıyla seçilmiş bir katalog."
       },
       {
-        "title": "Timezone bir kez",
-        "body": "İlk açılış web arayüzünde veya setup sırasında timezone sorar; kaydedilene kadar install ve update reddeder."
+        "title": "Otomatik HTTPS ve alan adları",
+        "body": "Caddy her uygulamayı yerel CA veya Let's Encrypt ile https://<app>.<domain> adresinde yayınlar."
       },
       {
-        "title": "Otomatik klasörler",
-        "body": "Bildirilen host klasörleri ~/Podme/<app>/<klasör> altında oluşturulur; --mount /yol ile değiştirilebilir."
+        "title": "Neredeyse sıfır yapılandırma",
+        "body": "Varsayılan klasörler, üretilen parolalar ve paylaşılan veritabanı bilgileri sizin için oluşturulur."
       },
       {
-        "title": "Üretilen sırlar",
-        "body": "APP_KEY ve DB bilgileri üretilir, ~/.config/podme/apps altında saklanır ve arayüzde gösterilir."
+        "title": "Varsayılan olarak rootless",
+        "body": "Root servisi yok. Uygulamalar Linux kullanıcınız olarak çalışır ve systemd tarafından yönetilir."
       },
       {
-        "title": "Güvenli güncellemeler",
-        "body": "Sürümler checksum ile gelir, upgrade podmecli.old dosyasını saklar ve kurucu kendini etiketli kopyayla değiştirir."
+        "title": "Yedekler ve güvenli güncellemeler",
+        "body": "Birimleri ve ayarları yedekleyip geri yükleyin. Sağlama toplamı doğrulanan sürümler ikili dosyayı değiştirir ve etkin web servisini yeniden başlatır."
       }
     ]
   },
   "goals": {
     "title": "Proje hedefleri",
-    "lead": "Podme’nin self-hosted uygulamalarda gerçek kılmaya çalıştığı şeyler.",
+    "lead": "Podme'nin kolaylaştırmaya çalıştığı şeyler.",
     "items": [
       {
-        "title": "Sıfır yapılandırma kurulum",
-        "body": "Tek tık veya tek komut: imajlar çekilir, klasörler oluşturulur, sırlar üretilir, veritabanları hazırlanır ve uygulama başlatılır."
+        "title": "Tek tıkla uygulama kurulumu",
+        "body": "Mağazadan kurun; klasörleri, parolaları, veritabanlarını, ağı ve başlatmayı Podme halletsin."
       },
       {
         "title": "Varsayılan olarak rootless",
-        "body": "Her şey kullanıcınız olarak rootless podman ve systemd --user ile çalışır; root daemon ve ayrıcalıklı port yok."
+        "body": "Her şeyi rootless Podman ve systemd kullanıcı servisleriyle Linux kullanıcınız olarak çalıştırın."
       },
       {
-        "title": "Tek ikili, iki arayüz",
-        "body": "CLI ve web arayüzü aynı statik ikiliyi, aynı mağaza, yapılandırma ve uygulama dosyalarını paylaşır."
+        "title": "Varsayılan olarak basit, gerektiğinde yapılandırılabilir",
+        "body": "Mantıklı varsayılanlarla çalışır; alan adı, TLS, port, klasör ve ortam değişkenleri için seçenekler sunar."
       },
       {
-        "title": "Üretilen, sabitlenmiş katalog",
-        "body": "186 LinuxServer.io uygulaması tek manifestten sabitlenmiş imaj etiketleri ve kayma kontrolleriyle üretilir."
+        "title": "Otomatik ağ yönetimi",
+        "body": "Caddy her uygulamayı <app>.<domain> adresine yönlendirir ve HTTPS'i sizin için yönetir."
+      },
+      {
+        "title": "Tek ikili, CLI ve web arayüzü",
+        "body": "Günlük işler için web arayüzünü kullanın veya aynı işleri terminalden betikleyin."
       },
       {
         "title": "Güvenli yaşam döngüsü",
-        "body": "Checksum’lı sürümler, geri dönüş kopyası, yedekler, açık güncellemeler ve host klasörlerine dokunmayan kaldırma."
-      },
-      {
-        "title": "Düz dosyalar, incelenebilir durum",
-        "body": "Gizli veritabanı yok: yapılandırma, mount’lar, env değerleri ve üretilen birimler diskte okunabilir dosyalardır."
+        "body": "Yedekler, doğrulanan geri yükleme, sağlama toplamlı sürümler, net güncellemeler ve ana klasörlere dokunmayan kaldırma."
       }
     ]
   }
