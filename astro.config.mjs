@@ -10,6 +10,7 @@ export default defineConfig({
     starlight({
       title: 'Podme',
       description: 'Documentation for Podme, the single-host self-hosting manager.',
+      logo: { src: './src/assets/logo.svg', alt: 'Podme' },
       defaultLocale: 'root',
       locales: {
         root: { label: 'English', lang: 'en' },
