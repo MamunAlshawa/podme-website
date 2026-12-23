@@ -1423,7 +1423,7 @@ rejects traversal such as `../../.ssh`.
 
 ---
 
-### 17. `install.sh` (AlmaLinux 10 host installer)
+### 17. `install.sh` (AlmaLinux 10 / Debian 13+ host installer)
 
 ```
 ════════════════════════════════════════════════════════════════════════════
@@ -1431,8 +1431,11 @@ rejects traversal such as `../../.ssh`.
  source: install.sh → Podme release + latest podlet
 ════════════════════════════════════════════════════════════════════════════
 
-  1  guards: not root · ID=almalinux · VERSION_ID major 10 · uname -m x86_64
+  1  guards: not root · (ID=almalinux VERSION_ID major 10 or ID=debian
+     VERSION_ID major >= 13) · uname -m x86_64
   2  dnf install podman git zstd unzip curl firewalld tar xz
+     or apt install podman uidmap slirp4netns passt dbus-user-session git
+     zstd unzip curl ca-certificates firewalld tar xz-utils
   3  pin: resolve the latest tag, download install.sh from that tag (raw URL),
      then re-exec it with PODME_INSTALLER_TAG. The tagged run skips the
      re-exec and installs that tag, not "latest".
