@@ -17,6 +17,8 @@ podmecli tls ca --out ca.crt       # local CA for client trust
 podmecli install ghost
 podmecli install linkwarden --env ALLOW_PRIVATE_NETWORK_ACCESS=true
 podmecli config set-env linkwarden --env ALLOW_PRIVATE_NETWORK_ACCESS=false
+podmecli config set-env karakeep --env OPENAI_API_KEY=sk-...
+podmecli config remove-env karakeep OPENAI_API_KEY
 podmecli status ghost
 podmecli backup export           # ~/Podme/backup/podme.tar.zst
 podmecli remove ghost --all
@@ -73,10 +75,11 @@ the **Apps** and **Settings** buttons in the header open modals. Apps covers
 store search and install details with host-folder and optional environment
 inputs; Settings covers proxy/TLS/bind, timezone, store refresh, Podme updates,
 backup and purge. Each installed app card has start/stop, credentials and notes,
-remove actions, and an **Options** action for apps declaring optional
-environment settings. The Options modal edits only those optional text values,
-applies the new compose/units without pulling images, and restarts the app when
-it was active.
+remove actions, and an **Options** action for apps with editable environment
+settings. The Options modal edits declared fields and, for apps with
+`customEnv`, adds/changes/removes custom `KEY=value` variables; it applies the
+new compose/units without pulling images and restarts the app when it was
+active.
 The UI is served from the same binary and requires a signed-in session. TLS is
 always on, so the password never crosses the network in clear HTTP. Binding
 `serve` elsewhere with `--addr` only warns because that skips the proxy.

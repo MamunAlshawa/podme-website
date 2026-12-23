@@ -46,13 +46,16 @@ dialog.
 
 Optional environment settings are declared by the manifest's `envFields` and
 exposed in the install dialog and the installed app's Options dialog as plain
-text inputs. `--env KEY=value` overrides optional settings at install time;
-`podmecli config set-env <app> --env KEY=value` updates an installed app without
-pulling images again. An empty value resets the optional setting to its default.
-Generated, derived, stack, required and internal values are managed
-automatically and are not user-editable. `@domain` and `@url` follow the
-configured domain and scheme at every install, so changing either later reaches
-the app the next time it is installed.
+text inputs. Apps with `customEnv` also let you add, change and remove custom
+`KEY=value` variables in both dialogs, subject to the rule that managed
+secrets, service credentials and URLs cannot be overridden. `--env KEY=value`
+sets values at install time; `podmecli config set-env <app> --env KEY=value`
+adds/changes an editable variable without pulling images again, and
+`podmecli config remove-env <app> KEY...` removes a custom variable or resets
+a declared field to its default. Generated, derived, stack, required and
+internal values are managed automatically and are not user-editable. `@domain`
+and `@url` follow the configured domain and scheme at every install, so
+changing either later reaches the app the next time it is installed.
 
 There is no MySQL service. Every app that needs MySQL/MySQL protocol uses the
 shared MariaDB service.
@@ -74,7 +77,13 @@ file and `podme-app.json` (including its `Env` and `EnvFields` maps). Edit the
 manifest, not the generated files. Follow the official upstream compose file by
 default: include every service it runs by default (for example Linkwarden's
 shared Meilisearch), and keep internal helper containers hidden under the main
-app rather than exposing them as separate apps.
+app rather than exposing them as separate apps. Helpers are declared in the
+manifest's `helpers:` list (pinned image and tag, optional command, `init`, and
+named volumes) and become extra compose services in the same app pod, with no
+route or published port; sibling containers talk over `127.0.0.1`. Apps that
+need PostgreSQL extensions list them in `postgresExtensions:`; the shared
+postgres provisioner installs and upgrades them as the postgres superuser while
+the app keeps its restricted database role.
 
 The record is necessary because unit names cannot be derived from the app name.
 `podlet` names a unit after the compose project and service, but falls back to a

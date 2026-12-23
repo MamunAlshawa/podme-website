@@ -59,6 +59,21 @@ Updated 2026-12-22 for `v0.0.25-alpha`. Generated from the store manifest
 - Missing-`Env` guard: installing from outdated store metadata returns the
   `podmecli update` refresh message.
 
+## Immich and Karakeep (2026-12-23, Debian 13 VM)
+
+- `immich` v4.0.1: installed with its hidden `immich-machine-learning` helper,
+  shared PostgreSQL (`docker.io/pgvector/pgvector:0.8.7-pg18`, extensions
+  provisioned as postgres superuser while the app role stays restricted) and
+  shared Valkey (ACL users persisted on the volume across reboot); migrations, ML connectivity on `127.0.0.1:3003`,
+  `/api/server/ping`, proxy UI, stop/start and reboot persistence all passed.
+- `karakeep` v0.36.0: installed with its hidden `karakeep-chrome` helper and
+  shared Meilisearch `v1.55.0`; SQLite stays in the app volume, Chrome DevTools
+  answers on `127.0.0.1:9222`, proxy UI and stop/start passed.
+- `linkwarden` regression on the updated shared PostgreSQL and Meilisearch
+  services: install and proxy UI passed.
+- Alpha has no backward compatibility for existing shared PostgreSQL or
+  Meilisearch volumes; wipe/reinstall those shared services on older installs.
+
 ## Apps
 
 | App | Runtime | Result | Host folders | Stack / env needs |

@@ -133,6 +133,7 @@ site file.
 | `Mounts` | no | Host-folder slots declared in the manifest: `Target`, `Label`, optional `Description`, `ReadOnly`, `Required`. Install creates a required slot under `~/Podme/<app>/<target>` when the user gives no path. |
 | `Env` | no | Map of `${VAR}` values and `@` tokens for compose placeholders. Generated apps include `PUID`/`PGID`/`TZ` defaults plus manifest `env:` entries. |
 | `EnvFields` | no | Optional user-editable environment variables generated from manifest `envFields:`: plain-text inputs with labels, descriptions and defaults. Generated, required, derived and stack values are never listed. |
+| `CustomEnv` | no | Set from manifest `customEnv: true`: lets users add/change/remove plain custom env variables not present in `Env`; managed keys and `__` keys remain rejected. |
 | `Website` | ignored | Kept by some existing apps, the CLI never reads it. |
 
 Two apps cannot publish the same host port. The CLI does not detect the clash,
@@ -252,8 +253,18 @@ with any other name survives removal and stays behind.
 - Follow the official upstream compose file by default: include every service
   it runs by default instead of treating a service as optional to simplify the
   integration. Internal helper containers (for example
-  `immich-machine-learning`) stay inside the main app pod and are never
-  separate store apps or duplicate entries.
+  `immich-machine-learning` and `karakeep-chrome`) stay inside the main app pod
+  and are never separate store apps or duplicate entries. Declare them in the
+  manifest's `helpers:` list with a pinned registry-qualified `image` and `tag`,
+  optional `command`, `init`, and `volumePaths`; the generator renders them as
+  extra compose services in the app pod with no route or published port.
+  Siblings talk over `127.0.0.1` because the pod shares one network namespace.
+- PostgreSQL extensions needed by an app go in `postgresExtensions:` (names
+  matching `[a-z0-9][a-z0-9_-]*`) and require a `@stack:postgres` token. The
+  shared postgres provisioner installs or upgrades them as the postgres
+  superuser in the app database before start, so extensions that require
+  superuser (`vector`, `earthdistance`, ...) work without granting the app
+  role elevated privileges.
 - There is only one shared app per service in the store. Do not give an app
   its own database or search server image (`mariadb`, `mysql`, `postgres`,
   `mongo`, `redis`, `valkey`, `meilisearch`) or shared data volume
@@ -272,6 +283,11 @@ with any other name survives removal and stays behind.
   (`install`) or `podmecli config set-env <app> --env KEY=value` (installed
   app). Clearing a value restores the manifest default. Never expose required,
   generated, derived, stack or internal (`__`) values there.
+  Add `customEnv: true` to opt an app into user-added custom variables too:
+  keys must be valid env names not present in the manifest `Env` map (managed
+  secrets, stack values, URLs, `PUID`/`PGID`/`TZ` stay blocked) and values are
+  single-line; `injectEnv` writes them into every compose service at render
+  time and the UI/CLI support add, change and remove (`config remove-env`).
   ```yaml
   env:
     ALLOW_PRIVATE_NETWORK_ACCESS: "false"
@@ -279,10 +295,13 @@ with any other name survives removal and stays behind.
     - key: ALLOW_PRIVATE_NETWORK_ACCESS
       label: Allow private network access
       description: Allow this app to reach private or LAN addresses.
+  customEnv: true
   ```
 - The manifest supports registry-qualified images (`image: docker.io/library/postgres`)
-  with an optional per-app `upstream:` and `command:` list rendered into
-  compose (`App.Command`, used by Redis/Valkey for `--requirepass ${REDIS_PASSWORD}`).
+  with an optional per-app `upstream:`, `command:` list, `helpers:` list, and
+  `postgresExtensions:` list rendered into compose/metadata. `helpers` use the
+  same registry-qualified image pin rules and cannot run database server images
+  or shared data volumes.
 - A first-run web wizard that must be skipped to keep install zero-config needs
   a hook in `internal/store/bootstrap.go` and a `bootstrap_<app>.go` file
   (Nextcloud `occ maintenance:install`, ProjectSend config + installer queries,

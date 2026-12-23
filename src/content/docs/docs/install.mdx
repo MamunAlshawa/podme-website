@@ -103,8 +103,10 @@ Releases are tagged `v<version>` (for example `v0.0.11-alpha`) and the
 installer always reads the latest tag. Every release must publish
 `podme-linux-amd64.zip.sha256`; `podmecli upgrade` fails closed when the
 checksum is missing or does not match. The web UI offers the same check under
-Settings -> Podme; a running `podmecli serve` keeps the old version until it is
-restarted. Existing alpha installs from before the dedicated Podme network
+Settings -> Podme and restarts the active `podmecli-serve` service
+automatically; CLI `podmecli upgrade` does the same and waits for the new
+version to report healthy. A manually started `podmecli serve` outside systemd
+is not restarted. Existing alpha installs from before the dedicated Podme network
 should reinstall the shared service apps and their dependent apps so their
 units join `podme.network` and stop publishing host ports.
 

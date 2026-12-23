@@ -28,10 +28,11 @@ upstream integrations.
 - Apps where an external database is **optional and SQLite is the default** are
   intentionally left on SQLite and are not wired to a shared service unless the
   official integration requires that service.
-- Embedded-SQLite apps and desktop database clients are not wired.
-  `phpmyadmin` is wired as the web admin client for the shared `mariadb`
-  service: it gets its own `podme_phpmyadmin` database/user/password, and other
-  app databases use that app's credentials at login.
+- Embedded-SQLite apps and desktop database clients are not wired to a shared
+  database; a mandatory shared search/cache service still follows the official
+  compose. `phpmyadmin` is wired as the web admin client for the shared
+  `mariadb` service: it gets its own `podme_phpmyadmin` database/user/password,
+  and other app databases use that app's credentials at login.
 
 ## Required external database services (wired)
 
@@ -51,6 +52,8 @@ upstream integrations.
 | `your-spotify` | `mongo` | migrations on start; needs Spotify client ID/secret |
 | `manyfold` | `valkey` | SQLite remains default; Redis/Valkey is mandatory |
 | `linkwarden` | `postgres`, `meilisearch` | migrations on start; optional settings via `envFields` |
+| `immich` | `postgres`, `valkey` | migrations on start; `vector`, `earthdistance` and other extensions provisioned as postgres superuser |
+| `karakeep` | `meilisearch` | SQLite stays embedded; migrations on start |
 
 ## Optional external database: left on SQLite default (unchanged)
 
@@ -85,8 +88,13 @@ removed.
 | Service | Store app / image | Container port | Per-app access |
 |---|---|---|---|
 | MariaDB | `mariadb` / `lscr.io/linuxserver/mariadb:11.8.10-r0-ls242` | 3306 | DB + user + password; remote root dropped |
-| PostgreSQL | `postgres` / `docker.io/library/postgres:18.7-alpine` | 5432 | role + database + password |
+| PostgreSQL | `postgres` / `docker.io/pgvector/pgvector:0.8.7-pg18` | 5432 | role + database + password; app extensions installed as superuser |
 | MongoDB | `mongo` / `docker.io/library/mongo:8.0.40-noble` | 27017 | user in `admin` + dbOwner roles on app DB (+ `_stat/_audit/_restore`) |
 | Redis | `redis` / `docker.io/library/redis:8.8.6-alpine` | 6379 | ACL user + password (`~* &* +@all`) |
 | Valkey | `valkey` / `docker.io/valkey/valkey:9.2.2-alpine` | 6379 | ACL user + password (`~* &* +@all`), `redis://` URL |
-| Meilisearch | `meilisearch` / `docker.io/getmeili/meilisearch:v1.13.3` | 7700 | shared generated master key; no per-app account |
+| Meilisearch | `meilisearch` / `docker.io/getmeili/meilisearch:v1.55.0` | 7700 | shared generated master key; no per-app account |
+
+Redis and Valkey keep per-app ACL users in `/data/users.acl` (`aclfile`) and
+run `ACL SAVE` after provisioning, so users survive service restarts. The
+default user password hash is seeded into that file from the service config on
+first start.
