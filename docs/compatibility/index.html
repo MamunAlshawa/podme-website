@@ -1,0 +1,1476 @@
+<!DOCTYPE html><html lang="en" dir="ltr" data-theme="dark" data-has-toc data-has-sidebar data-astro-cid-g5ptsecz><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>App compatibility | Podme</title><link rel="canonical" href="https://mamunalshawa.github.io/podme-website/docs/compatibility/"/><link rel="sitemap" href="/podme-website/sitemap-index.xml"/><link rel="shortcut icon" href="/podme-website/favicon.svg" type="image/svg+xml"/><meta name="generator" content="Astro v7.5.3"/><meta name="generator" content="Starlight v0.43.4"/><meta property="og:title" content="App compatibility"/><meta property="og:type" content="article"/><meta property="og:url" content="https://mamunalshawa.github.io/podme-website/docs/compatibility/"/><meta property="og:locale" content="en"/><meta property="og:description" content="VM compatibility sweep and per-app runtime summary."/><meta property="og:site_name" content="Podme"/><meta name="twitter:card" content="summary_large_image"/><meta name="description" content="VM compatibility sweep and per-app runtime summary."/><script>
+	(() => {
+		const storedTheme =
+			typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme');
+		const theme =
+			storedTheme ||
+			(window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+		document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
+	})();
+</script><link rel="stylesheet" href="/podme-website/_astro/print.C9eyqPGL.css" media="print"><link rel="stylesheet" href="/podme-website/_astro/common.D5L6rX94.css"><script type="module" src="/podme-website/_astro/page.DAczVPFL.js"></script></head><body data-astro-cid-g5ptsecz><a class="sl-skip-link" href="#_top" data-astro-cid-qb7clj6f>Skip to content</a><div class="page sl-flex" data-astro-cid-yntsjkba><header class="header" data-astro-cid-yntsjkba><div class="header" data-astro-cid-by6fddyj><div class="title-wrapper sl-flex" data-astro-cid-by6fddyj><a href="/podme-website/" class="site-title sl-flex" data-astro-cid-6rvad3va><span translate="no" data-astro-cid-6rvad3va>Podme</span></a></div><div class="sl-flex print:hidden" data-astro-cid-by6fddyj><site-search data-translations="{&quot;placeholder&quot;:&quot;Search&quot;}" data-astro-cid-b5kgnn7o="true"><button data-open-modal disabled aria-label="Search" aria-keyshortcuts="Control+K" data-astro-cid-b5kgnn7o><svg data-astro-cid-b5kgnn7o="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.71 20.29 18 16.61A9 9 0 1 0 16.61 18l3.68 3.68a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.39ZM11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z"/></svg><span class="sl-hidden md:sl-block" aria-hidden="true" data-astro-cid-b5kgnn7o>Search</span><kbd class="sl-hidden md:sl-flex" style="display: none" data-astro-cid-b5kgnn7o><kbd data-astro-cid-b5kgnn7o>Ctrl</kbd><kbd data-astro-cid-b5kgnn7o>K</kbd></kbd></button><dialog style="padding: 0" aria-label="Search" data-astro-cid-b5kgnn7o><div class="dialog-frame sl-flex" data-astro-cid-b5kgnn7o><button data-close-modal class="sl-flex md:sl-hidden" data-astro-cid-b5kgnn7o>Cancel</button><div class="search-container" data-astro-cid-b5kgnn7o><div id="starlight__search" data-astro-cid-b5kgnn7o></div></div></div></dialog></site-search><script>
+	(() => {
+		const openBtn = document.querySelector('button[data-open-modal]');
+		const shortcut = openBtn?.querySelector('kbd');
+		if (!openBtn || !(shortcut instanceof HTMLElement)) return;
+		const platformKey = shortcut.querySelector('kbd');
+		if (platformKey && /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform)) {
+			platformKey.textContent = '⌘';
+			openBtn.setAttribute('aria-keyshortcuts', 'Meta+K');
+		}
+		shortcut.style.display = '';
+	})();
+</script><script type="module" src="/podme-website/_astro/Search.astro_astro_type_script_index_0_lang.DcfHiBQX.js"></script></div><div class="sl-hidden md:sl-flex print:hidden right-group" data-astro-cid-by6fddyj><div class="sl-flex social-icons" data-astro-cid-by6fddyj><a href="https://github.com/MamunAlshawa/Podme" rel="me" class="sl-flex" data-astro-cid-n2mnl6yq><span class="sr-only" data-astro-cid-n2mnl6yq>GitHub</span><svg data-astro-cid-n2mnl6yq="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg></a></div><starlight-theme-select data-astro-cid-smhvfpqh="true"><label style="--sl-select-width: 6.25em" data-astro-cid-2z5xp7gb><span class="sr-only" data-astro-cid-2z5xp7gb>Select theme</span><span class="icon label-icon" data-astro-cid-2z5xp7gb><svg class="sl-theme-icon-dark" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg class="sl-theme-icon-light" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg class="sl-theme-icon-auto" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></span><select autocomplete="off" data-astro-cid-2z5xp7gb><option value="dark" data-astro-cid-2z5xp7gb>Dark</option><option value="light" data-astro-cid-2z5xp7gb>Light</option><option value="auto" selected data-astro-cid-2z5xp7gb>Auto</option></select><svg class="icon caret" data-astro-cid-2z5xp7gb="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>(() => {
+		const theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));
+		if (theme) document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });
+	})();</script><script type="module">var e=`starlight-theme`,t=e=>e===`auto`||e===`dark`||e===`light`?e:`auto`,n=()=>t(typeof localStorage<`u`&&localStorage.getItem(e)),r=()=>matchMedia(`(prefers-color-scheme: light)`).matches?`light`:`dark`;function i(t){document.querySelectorAll(`starlight-theme-select select`).forEach(e=>{e.value=t}),document.documentElement.dataset.theme=t===`auto`?r():t,function(t){typeof localStorage<`u`&&localStorage.setItem(e,t===`light`||t===`dark`?t:``)}(t)}matchMedia(`(prefers-color-scheme: light)`).addEventListener(`change`,()=>{n()===`auto`&&i(`auto`)});var a=class extends HTMLElement{constructor(){super(),i(n()),this.querySelector(`select`)?.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&i(t(e.currentTarget.value))})}};customElements.define(`starlight-theme-select`,a);</script><script type="module">var e=class extends HTMLElement{constructor(){super();let e=this.querySelector(`select`);e&&(e.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&(window.location.pathname=e.currentTarget.value)}),window.addEventListener(`pageshow`,t=>{if(!t.persisted)return;let n=e.querySelector(`option[selected]`)?.index;n!==e.selectedIndex&&(e.selectedIndex=n??0)}))}};customElements.define(`starlight-lang-select`,e);</script></div></div></header><nav class="sidebar print:hidden" aria-label="Main" data-astro-cid-yntsjkba><button popovertarget="starlight__sidebar" class="sl-menu-button sl-flex md:sl-hidden print:hidden" data-astro-cid-r2osgdlg><svg class="open-menu" data-astro-cid-r2osgdlg="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M3 8h18a1 1 0 1 0 0-2H3a1 1 0 0 0 0 2Zm18 8H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Zm0-5H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Z"/></svg><svg class="close-menu" data-astro-cid-r2osgdlg="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="m13.41 12 6.3-6.29a1.004 1.004 0 1 0-1.42-1.42L12 10.59l-6.29-6.3a1.004 1.004 0 0 0-1.42 1.42l6.3 6.29-6.3 6.29a1 1 0 0 0 0 1.42.998.998 0 0 0 1.42 0l6.29-6.3 6.29 6.3a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.42L13.41 12Z"/></svg><span class="sr-only" data-astro-cid-r2osgdlg>Menu</span></button><script type="module">var e=class extends HTMLElement{constructor(){super();let e=matchMedia(`(min-width: 50em)`),t=()=>{this.popover=e.matches?null:`auto`};t(),e.addEventListener(`change`,()=>t()),this.addEventListener(`toggle`,({newState:e})=>this.trapFocus(e===`open`))}trapFocus(e){document.querySelectorAll(`.main-frame, .sl-skip-link`).forEach(t=>{t.toggleAttribute(`inert`,e)})}};customElements.define(`sl-sidebar-pane`,e);</script><sl-sidebar-pane popover id="starlight__sidebar" class="sidebar-pane" data-astro-cid-yntsjkba="true"><div class="sidebar-content sl-flex" data-astro-cid-yntsjkba><sl-sidebar-state-persist data-hash="1teahbn" data-astro-cid-ipdry5cl="true"><script aria-hidden="true">
+		(() => {
+			try {
+				if (!matchMedia('(min-width: 50em)').matches) return;
+				/** @type {HTMLElement | null} */
+				const target = document.querySelector('sl-sidebar-state-persist');
+				const state = JSON.parse(sessionStorage.getItem('sl-sidebar-state') || '0');
+				if (!target || !state || target.dataset.hash !== state.hash) return;
+				window._starlightScrollRestore = state.scroll;
+				customElements.define(
+					'sl-sidebar-restore',
+					class SidebarRestore extends HTMLElement {
+						connectedCallback() {
+							try {
+								const idx = parseInt(this.dataset.index || '');
+								const details = this.closest('details');
+								if (details && typeof state.open[idx] === 'boolean') details.open = state.open[idx];
+							} catch {}
+						}
+					}
+				);
+			} catch {}
+		})();
+	</script><ul class="top-level" data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Getting started</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="0"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/podme-website/docs/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Overview</span></a></li><li data-astro-cid-rmhv4bp6><a href="/podme-website/docs/install/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Install and update</span></a></li><li data-astro-cid-rmhv4bp6><a href="/podme-website/docs/usage/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Usage</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Guides</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="1"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/podme-website/docs/apps/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Apps and reverse proxy</span></a></li><li data-astro-cid-rmhv4bp6><a href="/podme-website/docs/adding-apps/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Adding apps</span></a></li><li data-astro-cid-rmhv4bp6><a href="/podme-website/docs/databases/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Databases</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Reference</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="2"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/podme-website/docs/compatibility/" aria-current="page" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>App compatibility</span></a></li><li data-astro-cid-rmhv4bp6><a href="/podme-website/docs/flows/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Operation flows</span></a></li><li data-astro-cid-rmhv4bp6><a href="/podme-website/docs/development/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Development</span></a></li></ul></details></li></ul><script aria-hidden="true">
+		(() => {
+			const scroller = document.getElementById('starlight__sidebar');
+			if (!window._starlightScrollRestore || !scroller) return;
+			scroller.scrollTop = window._starlightScrollRestore;
+			delete window._starlightScrollRestore;
+		})();
+	</script></sl-sidebar-state-persist><div class="md:sl-hidden"><div class="mobile-preferences sl-flex" data-astro-cid-p4azlveh><div class="social-icons" data-astro-cid-p4azlveh><a href="https://github.com/MamunAlshawa/Podme" rel="me" class="sl-flex" data-astro-cid-n2mnl6yq><span class="sr-only" data-astro-cid-n2mnl6yq>GitHub</span><svg data-astro-cid-n2mnl6yq="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg></a></div><starlight-theme-select data-astro-cid-smhvfpqh="true"><label style="--sl-select-width: 6.25em" data-astro-cid-2z5xp7gb><span class="sr-only" data-astro-cid-2z5xp7gb>Select theme</span><span class="icon label-icon" data-astro-cid-2z5xp7gb><svg class="sl-theme-icon-dark" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg class="sl-theme-icon-light" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg class="sl-theme-icon-auto" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></span><select autocomplete="off" data-astro-cid-2z5xp7gb><option value="dark" data-astro-cid-2z5xp7gb>Dark</option><option value="light" data-astro-cid-2z5xp7gb>Light</option><option value="auto" selected data-astro-cid-2z5xp7gb>Auto</option></select><svg class="icon caret" data-astro-cid-2z5xp7gb="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>(() => {
+		const theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));
+		if (theme) document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });
+	})();</script></div></div></div></sl-sidebar-pane></nav><div class="main-frame" data-astro-cid-yntsjkba><script type="module">var e=document.getElementById(`starlight__sidebar`),t=e?.querySelector(`sl-sidebar-state-persist`),n=`sl-sidebar-state`,r=()=>{let r=[],i=t?.dataset.hash||``;try{let e=sessionStorage.getItem(n),t=JSON.parse(e||`{}`);Array.isArray(t.open)&&t.hash===i&&(r=t.open)}catch{}return{hash:i,open:r,scroll:e?.scrollTop||0}},i=e=>{try{sessionStorage.setItem(n,JSON.stringify(e))}catch{}},a=()=>i(r()),o=(e,t)=>{let n=r();n.open[t]=e,i(n)};t?.addEventListener(`click`,e=>{if(!(e.target instanceof Element))return;let t=e.target.closest(`summary`)?.closest(`details`);if(!t)return;let n=t.querySelector(`sl-sidebar-restore`),r=parseInt(n?.dataset.index||``);isNaN(r)||o(!t.open,r)}),addEventListener(`visibilitychange`,()=>{document.visibilityState===`hidden`&&a()});</script><div class="lg:sl-flex" data-astro-cid-lrzkfocr><aside class="right-sidebar-container print:hidden" data-astro-cid-lrzkfocr><div class="right-sidebar" data-astro-cid-lrzkfocr><div class="lg:sl-hidden" data-astro-cid-qok35upx><mobile-starlight-toc data-min-h="2" data-max-h="3" data-astro-cid-66cqc7ze="true"><nav aria-labelledby="starlight__on-this-page--mobile" data-astro-cid-66cqc7ze><details id="starlight__mobile-toc" data-astro-cid-66cqc7ze><summary id="starlight__on-this-page--mobile" class="sl-flex" data-astro-cid-66cqc7ze><span class="toggle sl-flex" data-astro-cid-66cqc7ze>On this page<svg class="caret" data-astro-cid-66cqc7ze="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></span><span class="display-current" data-astro-cid-66cqc7ze></span></summary><div class="dropdown" data-astro-cid-66cqc7ze><ul class="isMobile" style="--depth: 0;" data-astro-cid-jugkfwgx><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#_top" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Overview</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#how-to-read-this" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>How to read this</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#post-release-checks-2026-12-22-v0025-alpha" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Post-release checks (2026-12-22, v0.0.25-alpha)</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#apps" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Apps</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#known-first-run-notes" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Known first-run notes</span></a></li></ul></div></details></nav></mobile-starlight-toc><script type="module" src="/podme-website/_astro/MobileTableOfContents.astro_astro_type_script_index_0_lang.C3fM4Kra.js"></script></div><div class="right-sidebar-panel sl-hidden lg:sl-block" data-astro-cid-qok35upx><div class="sl-container" data-astro-cid-qok35upx><starlight-toc data-min-h="2" data-max-h="3"><nav aria-labelledby="starlight__on-this-page"><h2 id="starlight__on-this-page">On this page</h2><ul style="--depth: 0;" data-astro-cid-jugkfwgx><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#_top" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Overview</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#how-to-read-this" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>How to read this</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#post-release-checks-2026-12-22-v0025-alpha" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Post-release checks (2026-12-22, v0.0.25-alpha)</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#apps" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Apps</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#known-first-run-notes" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Known first-run notes</span></a></li></ul></nav></starlight-toc><script type="module" src="/podme-website/_astro/TableOfContents.astro_astro_type_script_index_0_lang.BpJaGz7G.js"></script></div></div></div></aside><div class="main-pane" data-astro-cid-lrzkfocr><main data-pagefind-body lang="en" dir="ltr" data-astro-cid-g5ptsecz><div class="content-panel" data-astro-cid-a7po4psb><div class="sl-container" data-astro-cid-a7po4psb><h1 id="_top" data-astro-cid-bebwqqxs>App compatibility</h1></div></div><div class="content-panel" data-astro-cid-a7po4psb><div class="sl-container" data-astro-cid-a7po4psb><div class="sl-markdown-content"><p>Updated 2026-12-22 for <code dir="auto">v0.0.25-alpha</code>. Generated from the store manifest
+(<code dir="auto">upstreams/catalog.yaml</code>), the scratch-VM runtime sweep (<code dir="auto">results.jsonl</code>,
+2026-12-14 to 2026-12-21), and the post-release checks below.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="how-to-read-this">How to read this</h2><a class="sl-anchor-link" href="#how-to-read-this"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “How to read this”</span></a></div>
+<ul>
+<li>
+<p><strong>Runtime</strong> is the latest sweep result per app on the 2 GB AlmaLinux VM.
+<code dir="auto">A_http</code>/<code dir="auto">A_headless</code> means install, start and Caddy/HTTP probe succeeded.
+Apps with required host folders got temporary folders during the sweep.</p>
+</li>
+<li>
+<p><strong>Result</strong> shows the direct probe (<code dir="auto">http &lt;code&gt; &lt;title&gt;</code>), or the Caddy
+probe when the direct probe did not return a page. <code dir="auto">F_install</code> rows list
+the install failure reason from the sweep log.</p>
+</li>
+<li>
+<p><strong>Host folders</strong> and <strong>Stack / env needs</strong> come from the current manifest:
+<code dir="auto">@stack:</code> tokens are managed shared services (<code dir="auto">managed: ...</code>),
+<code dir="auto">@generate:</code> tokens are secrets generated at install, and <code dir="auto">@domain</code>/<code dir="auto">@url</code>
+are derived from the configured domain and scheme.</p>
+</li>
+<li>
+<p>Shared services are exactly one each: <code dir="auto">mariadb</code>, <code dir="auto">postgres</code>, <code dir="auto">mongo</code>,
+<code dir="auto">redis</code>, <code dir="auto">valkey</code> (and <code dir="auto">meilisearch</code> added later with Linkwarden). Apps
+needing MySQL protocol use <code dir="auto">mariadb</code>; there is no separate MySQL service.
+See <a href="../databases/">Databases</a> for per-app wiring.</p>
+</li>
+<li>
+<p>The sweep ran while the multi-database wiring and zero-config mounts were
+still landing, so some rows for stack-wired apps (for example <code dir="auto">planka</code>,
+<code dir="auto">netbox</code>, <code dir="auto">mastodon</code>, <code dir="auto">manyfold</code>, <code dir="auto">unifi-network-application</code>) show the
+pre-wiring failure even though shared-service provisioning was verified
+separately. Missing-folder and registry/pull failures are sweep-host
+conditions, not necessarily current app behavior.</p>
+</li>
+<li>
+<p><code dir="auto">postgres</code>, <code dir="auto">mongo</code>, <code dir="auto">redis</code> and <code dir="auto">valkey</code> were added to the store after
+the sweep; they were verified by provisioning dependent apps.</p>
+</li>
+<li>
+<p>All generated apps now keep their env values and tokens in the <code dir="auto">Env</code> map of
+<code dir="auto">podme-app.json</code>; no generated app has a <code dir="auto">.env</code> file.</p>
+</li>
+<li>
+<p>Apps in store: 186 (182 swept + 4 shared services added after the sweep)</p>
+</li>
+<li>
+<p>Runtime results collected: 182 apps (183 records; latest per app)</p>
+</li>
+<li>
+<p>Runtime categories: -=4, A_headless=1, A_http=144, F_caddy=2, F_install=21, F_noport=14</p>
+</li>
+<li>
+<p>Managed <code dir="auto">mariadb</code> apps: bookstack, hedgedoc, kimai, lychee, nextcloud, phpmyadmin, projectsend</p>
+</li>
+<li>
+<p>Managed <code dir="auto">postgres</code> apps: mastodon, netbox, planka</p>
+</li>
+<li>
+<p>Managed <code dir="auto">mongo</code> apps: unifi-network-application, your-spotify</p>
+</li>
+<li>
+<p>Managed <code dir="auto">redis</code> apps: mastodon, netbox</p>
+</li>
+<li>
+<p>Managed <code dir="auto">valkey</code> apps: manyfold</p>
+</li>
+<li>
+<p>Left on SQLite default (optional external DB): babybuddy, freshrss, hishtory-server, librespeed, speedtest-tracker, wikijs</p>
+</li>
+</ul>
+<div class="sl-heading-wrapper level-h2"><h2 id="post-release-checks-2026-12-22-v0025-alpha">Post-release checks (2026-12-22, v0.0.25-alpha)</h2><a class="sl-anchor-link" href="#post-release-checks-2026-12-22-v0025-alpha"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Post-release checks (2026-12-22, v0.0.25-alpha)”</span></a></div>
+<ul>
+<li><code dir="auto">adguardhome-sync</code> (plain app): installed and active; rendered compose used
+<code dir="auto">PUID</code>/<code dir="auto">PGID</code> from <code dir="auto">podme-app.json</code> and the host timezone.</li>
+<li><code dir="auto">phpmyadmin</code> (shared MariaDB client): fresh install returned HTTP 200 on the
+login page and MySQLi login to <code dir="auto">podme_phpmyadmin</code> succeeded with credentials
+resolved from <code dir="auto">podme-app.json</code> <code dir="auto">Env</code>.</li>
+<li><code dir="auto">nextcloud</code>: remained active through the store metadata migration and backup
+restore/reinstall.</li>
+<li>Backup/restore: exported 7 volumes and settings for 4 apps, imported them,
+and reinstalled <code dir="auto">jellyfin</code>, <code dir="auto">mariadb</code>, <code dir="auto">nextcloud</code> and <code dir="auto">phpmyadmin</code>; all
+active and phpmyadmin credentials preserved.</li>
+<li>Missing-<code dir="auto">Env</code> guard: installing from outdated store metadata returns the
+<code dir="auto">podmecli update</code> refresh message.</li>
+</ul>
+<div class="sl-heading-wrapper level-h2"><h2 id="apps">Apps</h2><a class="sl-anchor-link" href="#apps"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Apps”</span></a></div>
+<table>
+<thead>
+<tr>
+<th>App</th>
+<th>Runtime</th>
+<th>Result</th>
+<th>Host folders</th>
+<th>Stack / env needs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>adguardhome-sync</td>
+<td>A_http</td>
+<td>http 401</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>airsonic-advanced</td>
+<td>A_http</td>
+<td>http 401</td>
+<td>/music (default), /playlists (optional), /podcasts (optional), /media (optional)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>altus</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>apprise-api</td>
+<td>A_http</td>
+<td>http 200 Apprise API</td>
+<td>/attachments (optional)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>ardour</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>audacity</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>audiosilo</td>
+<td>A_http</td>
+<td>http 308</td>
+<td>/audiobooks (default)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>azahar</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>babybuddy</td>
+<td>A_http</td>
+<td>http 302</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>bambustudio</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>bazarr</td>
+<td>A_http</td>
+<td>http 200 Bazarr</td>
+<td>/movies (default), /tv (default)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>beets</td>
+<td>A_http</td>
+<td>http 200 beets</td>
+<td>/music (default), /downloads (optional)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>bitcoin-knots</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>blade-of-agony</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>blender</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>boinc</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>bookstack</td>
+<td>F_noport</td>
+<td>caddy 502</td>
+<td>-</td>
+<td>managed: mariadb; generated secrets; domain/url</td>
+</tr>
+<tr>
+<td>brave</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>calibre</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>calibre-web</td>
+<td>A_http</td>
+<td>http 302 Redirecting…</td>
+<td>/books (default)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>calligra</td>
+<td>A_http</td>
+<td>http 200</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>changedetection-io</td>
+<td>A_http</td>
+<td>http 200 Change Detection</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>chrome</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>chromium</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>code-server</td>
+<td>A_http</td>
+<td>http 302</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>cops</td>
+<td>A_http</td>
+<td>http 302</td>
+<td>/books (default)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>craft-apps</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>cura</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>darktable</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>deluge</td>
+<td>A_http</td>
+<td>http 200 Deluge WebUI 2.2.0</td>
+<td>/downloads (default)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>digikam</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>diskover</td>
+<td>A_http</td>
+<td>http 302</td>
+<td>/data (default)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>dogwalk</td>
+<td>F_install</td>
+<td>pull timeout (10 min)</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>dokuwiki</td>
+<td>A_http</td>
+<td>http 200 start [DokuWiki]</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>dolphin</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>dosbox-staging</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>doublecommander</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>/data (optional)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>duckstation</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>duplicati</td>
+<td>F_install</td>
+<td>missing host folder (pre-mount sweep)</td>
+<td>/backups (optional), /source (default)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>eden</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>emby</td>
+<td>F_install</td>
+<td>missing host folder (pre-mount sweep)</td>
+<td>/media (default)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>ferdium</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>filezilla</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>firefox</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>flexget</td>
+<td>A_http</td>
+<td>http 200 FlexGet Manager</td>
+<td>/data (optional)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>flycast</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>foldingathome</td>
+<td>A_http</td>
+<td>http 307</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>freecad</td>
+<td>F_install</td>
+<td>pull timeout (10 min)</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>freshrss</td>
+<td>A_http</td>
+<td>http 200 FreshRSS</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>gimp</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>github-desktop</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>gitqlient</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>grav</td>
+<td>A_http</td>
+<td>http 302</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>gzdoom</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>habridge</td>
+<td>A_http</td>
+<td>http 200 HA Bridge</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>handbrake</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>healthchecks</td>
+<td>F_noport</td>
+<td>caddy 502</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>hedgedoc</td>
+<td>A_http</td>
+<td>http 200 HedgeDoc - Ideas grow better together</td>
+<td>-</td>
+<td>managed: mariadb; domain/url</td>
+</tr>
+<tr>
+<td>heimdall</td>
+<td>A_http</td>
+<td>http 200 Heimdall</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>helium</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>hishtory-server</td>
+<td>F_noport</td>
+<td>caddy 502</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>homeassistant</td>
+<td>F_caddy</td>
+<td>http 302 / caddy 400</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>htpcmanager</td>
+<td>A_http</td>
+<td>http 200 HTPC Manager</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>inkscape</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>intellij-idea</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>jackett</td>
+<td>A_http</td>
+<td>http 301</td>
+<td>/downloads (optional)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>jellyfin</td>
+<td>A_http</td>
+<td>http 302</td>
+<td>/media (default)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>joplin</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>kali-linux</td>
+<td>F_install</td>
+<td>pull timeout (10 min)</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>kasm</td>
+<td>F_noport</td>
+<td>caddy 502</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>kavita</td>
+<td>A_http</td>
+<td>http 200 Kavita</td>
+<td>/data (default)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>kdenlive</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>keepassxc</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>kicad</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>kimai</td>
+<td>F_noport</td>
+<td>http 400 Redirecting to /en/homepage</td>
+<td>-</td>
+<td>managed: mariadb; generated secrets; domain/url</td>
+</tr>
+<tr>
+<td>krita</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>lazylibrarian</td>
+<td>A_http</td>
+<td>http 303</td>
+<td>/downloads (default), /books (default)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>ldap-auth</td>
+<td>A_http</td>
+<td>http 200</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>libreoffice</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>librespeed</td>
+<td>A_http</td>
+<td>http 200 LibreSpeed</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>librewolf</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>lidarr</td>
+<td>A_http</td>
+<td>http 200 Lidarr</td>
+<td>/music (default), /downloads (default)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>limnoria</td>
+<td>F_noport</td>
+<td>caddy 502</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>lm-studio</td>
+<td>F_install</td>
+<td>pull timeout (10 min)</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>lollypop</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>lychee</td>
+<td>A_http</td>
+<td>http 307 Redirecting to <a href="http://127.0.0.1:9376/install/adm">http://127.0.0.1:9376/install/adm</a></td>
+<td>/pictures (default)</td>
+<td>managed: mariadb; domain/url</td>
+</tr>
+<tr>
+<td>mame</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>/mame (optional)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>manyfold</td>
+<td>F_noport</td>
+<td>caddy 502</td>
+<td>/libraries (default)</td>
+<td>managed: valkey; generated secrets</td>
+</tr>
+<tr>
+<td>mariadb</td>
+<td>A_headless</td>
+<td>headless check ok</td>
+<td>-</td>
+<td>shared service; generated secrets</td>
+</tr>
+<tr>
+<td>mastodon</td>
+<td>F_noport</td>
+<td>http 502 This page is not correct - Mastodon</td>
+<td>-</td>
+<td>managed: postgres, redis; generated secrets; domain/url</td>
+</tr>
+<tr>
+<td>mediaelch</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>medusa</td>
+<td>A_http</td>
+<td>http 302</td>
+<td>/downloads (default), /tv (default)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>melonds</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>minisatip</td>
+<td>A_http</td>
+<td>http 200 Minisatip status</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>modrinth</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>mongo</td>
+<td>-</td>
+<td>shared service (added after sweep)</td>
+<td>-</td>
+<td>shared service; generated secrets</td>
+</tr>
+<tr>
+<td>msedge</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>mstream</td>
+<td>A_http</td>
+<td>http 200 mStream Music</td>
+<td>/music (default)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>mullvad-browser</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>mylar3</td>
+<td>A_http</td>
+<td>http 303</td>
+<td>/comics (default), /downloads (default)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>mysql-workbench</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>netbox</td>
+<td>F_noport</td>
+<td>http 400 Bad Request (400)</td>
+<td>-</td>
+<td>managed: postgres, redis; generated secrets; domain/url</td>
+</tr>
+<tr>
+<td>nextcloud</td>
+<td>A_http</td>
+<td>http 200 Nextcloud</td>
+<td>-</td>
+<td>managed: mariadb; generated secrets</td>
+</tr>
+<tr>
+<td>nginx</td>
+<td>A_http</td>
+<td>http 200 Welcome to our server</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>nomacs</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>nzbget</td>
+<td>A_http</td>
+<td>http 401</td>
+<td>/downloads (default)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>nzbhydra2</td>
+<td>A_http</td>
+<td>http 200 NZBHydra 2</td>
+<td>/downloads (optional)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>obsidian</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>ombi</td>
+<td>A_http</td>
+<td>http 200 Ombi</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>onlyoffice</td>
+<td>F_install</td>
+<td>pull timeout (10 min)</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>openshot</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>opera</td>
+<td>F_caddy</td>
+<td>http 200 / caddy failed Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>orcaslicer</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>oscam</td>
+<td>A_http</td>
+<td>http 200 OSCam 2.26.11-11989</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>pairdrop</td>
+<td>A_http</td>
+<td>http 200 PairDrop \</td>
+<td>Transfer Files Cross-Platform. No Set</td>
+<td>-</td>
+</tr>
+<tr>
+<td>pcsx2</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>pelorus</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>phpmyadmin</td>
+<td>A_http</td>
+<td>http 200 phpMyAdmin</td>
+<td>-</td>
+<td>managed: mariadb</td>
+</tr>
+<tr>
+<td>pidgin</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>piwigo</td>
+<td>A_http</td>
+<td>http 302</td>
+<td>/gallery (default)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>planka</td>
+<td>F_noport</td>
+<td>caddy 502</td>
+<td>-</td>
+<td>managed: postgres; generated secrets; domain/url</td>
+</tr>
+<tr>
+<td>plex</td>
+<td>A_http</td>
+<td>http 200</td>
+<td>/media (default)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>postgres</td>
+<td>-</td>
+<td>shared service (added after sweep)</td>
+<td>-</td>
+<td>shared service; generated secrets</td>
+</tr>
+<tr>
+<td>ppsspp</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>projectsend</td>
+<td>A_http</td>
+<td>http 302</td>
+<td>/data (default)</td>
+<td>managed: mariadb; generated secrets</td>
+</tr>
+<tr>
+<td>prowlarr</td>
+<td>A_http</td>
+<td>http 200 Prowlarr</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>pwndrop</td>
+<td>A_http</td>
+<td>http 302</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>pycharm</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>pydio-cells</td>
+<td>F_noport</td>
+<td>http 400</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>pyload-ng</td>
+<td>A_http</td>
+<td>http 302 Redirecting…</td>
+<td>/downloads (default)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>qbittorrent</td>
+<td>A_http</td>
+<td>http 401</td>
+<td>/downloads (default)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>qdirstat</td>
+<td>F_install</td>
+<td>pull timeout (10 min)</td>
+<td>/data (default)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>radarr</td>
+<td>F_install</td>
+<td>registry DNS failure on VM</td>
+<td>/movies (default), /downloads (default)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>raneto</td>
+<td>F_install</td>
+<td>registry DNS failure on VM</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>rawtherapee</td>
+<td>F_install</td>
+<td>registry DNS failure on VM</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>redis</td>
+<td>-</td>
+<td>shared service (added after sweep)</td>
+<td>-</td>
+<td>shared service; generated secrets</td>
+</tr>
+<tr>
+<td>remmina</td>
+<td>F_install</td>
+<td>registry DNS failure on VM</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>resilio-sync</td>
+<td>A_http</td>
+<td>http 301</td>
+<td>/downloads (optional), /sync (default)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>retroarch</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>rpcs3</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>rustdesk</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>sabnzbd</td>
+<td>A_http</td>
+<td>http 303</td>
+<td>/incomplete-downloads (optional), /downloads (default)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>scummvm</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>sealskin</td>
+<td>F_noport</td>
+<td>http 400</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>shadps4</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>shotcut</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>sickgear</td>
+<td>A_http</td>
+<td>http 200 SickGear - Loading…</td>
+<td>/tv (default), /downloads (default)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>signal</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>smokeping</td>
+<td>A_http</td>
+<td>http 302 302 Found</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>sonarr</td>
+<td>A_http</td>
+<td>http 200 Sonarr</td>
+<td>/tv (default), /downloads (default)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>speedtest-tracker</td>
+<td>A_http</td>
+<td>http 302 Redirecting to <a href="http://127.0.0.1:9428/getting-sta">http://127.0.0.1:9428/getting-sta</a></td>
+<td>-</td>
+<td>generated secrets; domain/url</td>
+</tr>
+<tr>
+<td>spotube</td>
+<td>F_install</td>
+<td>registry DNS failure on VM</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>sqlitebrowser</td>
+<td>F_install</td>
+<td>registry DNS failure on VM</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>steam</td>
+<td>F_install</td>
+<td>registry DNS failure on VM</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>swag</td>
+<td>F_install</td>
+<td>registry DNS failure on VM</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>synclounge</td>
+<td>F_install</td>
+<td>registry DNS failure on VM</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>syncthing</td>
+<td>F_install</td>
+<td>registry DNS failure on VM</td>
+<td>/data (default)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>tautulli</td>
+<td>F_install</td>
+<td>registry DNS failure on VM</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>telegram</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>thelounge</td>
+<td>A_http</td>
+<td>http 200 The Lounge</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>thunderbird</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>transmission</td>
+<td>A_http</td>
+<td>http 301</td>
+<td>/downloads (default), /watch (optional)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>tvheadend</td>
+<td>A_http</td>
+<td>http 302 Redirect</td>
+<td>/recordings (default)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>ubooquity</td>
+<td>F_noport</td>
+<td>http 500 Error 500 Could not find matching provider (wron</td>
+<td>/books (default), /comics (default), /files (optional)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>ungoogled-chromium</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>unifi-network-application</td>
+<td>F_noport</td>
+<td>caddy 502</td>
+<td>-</td>
+<td>managed: mongo</td>
+</tr>
+<tr>
+<td>valkey</td>
+<td>-</td>
+<td>shared service (added after sweep)</td>
+<td>-</td>
+<td>shared service; generated secrets</td>
+</tr>
+<tr>
+<td>vivaldi</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>vlc</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>vscode</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>vscodium</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>vscodium-web</td>
+<td>A_http</td>
+<td>http 200</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>webcord</td>
+<td>F_install</td>
+<td>pull timeout (10 min)</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>webstation</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>webtop</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>weixin</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>wikijs</td>
+<td>A_http</td>
+<td>http 200 Wiki.js Setup</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>winegui</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>wireshark</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>wps-office</td>
+<td>F_install</td>
+<td>pull timeout (10 min)</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>xbackbone</td>
+<td>A_http</td>
+<td>http 302</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>xemu</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>yaak</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>your-spotify</td>
+<td>A_http</td>
+<td>http 200 Your Spotify</td>
+<td>-</td>
+<td>managed: mongo; domain/url</td>
+</tr>
+<tr>
+<td>zen</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>zotero</td>
+<td>A_http</td>
+<td>http 200 Selkies</td>
+<td>-</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<div class="sl-heading-wrapper level-h2"><h2 id="known-first-run-notes">Known first-run notes</h2><a class="sl-anchor-link" href="#known-first-run-notes"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Known first-run notes”</span></a></div>
+<ul>
+<li><code dir="auto">bookstack</code>: <code dir="auto">APP_KEY</code> and MariaDB credentials are generated at install; default login is the upstream BookStack admin account.</li>
+<li><code dir="auto">audiosilo</code>: upstream prints generated admin credentials to container logs only; show via <code dir="auto">podman logs audiosilo</code>.</li>
+<li><code dir="auto">nextcloud</code>: auto-installed through <code dir="auto">occ maintenance:install</code> by the bootstrap hook; trusted domain and public URL are set on every install.</li>
+<li><code dir="auto">projectsend</code>: config file and installer queries run through the bootstrap hook with generated admin/MariaDB credentials.</li>
+<li><code dir="auto">phpmyadmin</code>: wired to the shared <code dir="auto">mariadb</code> service; log in with <code dir="auto">DB_USERNAME</code>/<code dir="auto">DB_PASSWORD</code> from Credentials or another app’s credentials (remote root is socket-only).</li>
+<li><code dir="auto">mastodon</code>: nginx proxy header is patched by the bootstrap hook so Rails <code dir="auto">force_ssl</code> sees HTTPS behind Caddy.</li>
+<li><code dir="auto">your-spotify</code>: needs Spotify client ID/secret in the app settings after install.</li>
+<li><code dir="auto">unifi-network-application</code>: database env comes from the shared <code dir="auto">mongo</code> service; its UI is HTTPS internally, so the HTTP sweep probe can report 502. Finish the admin wizard in the browser.</li>
+<li><code dir="auto">planka</code>: migrations run on start; the default admin credentials come from generated env.</li>
+<li><code dir="auto">netbox</code>: migrations and superuser creation run on start from generated env and the shared PostgreSQL/Redis services.</li>
+<li><code dir="auto">manyfold</code>: keeps SQLite as its database; the shared <code dir="auto">valkey</code> service is required for its Redis/Valkey connection.</li>
+<li><code dir="auto">speedtest-tracker</code>: <code dir="auto">APP_KEY</code> and <code dir="auto">APP_URL</code> are generated at install; finish setup at <code dir="auto">/getting-started</code>.</li>
+<li><code dir="auto">healthchecks</code>: upstream halts without <code dir="auto">SITE_ROOT</code> (sweep log: <code dir="auto">No SITE_ROOT provided, halting init</code>).</li>
+<li>Desktop/Selkies apps start but are heavy and share the VM; OOM is a VM limit, not a Podme failure.</li>
+</ul></div><footer class="sl-flex" data-astro-cid-ddtxxk7k><div class="meta sl-flex" data-astro-cid-ddtxxk7k></div><div class="pagination-links print:hidden" dir="ltr" data-astro-cid-b5raizh3><a href="/podme-website/docs/databases/" rel="prev" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17 11H9.41l3.3-3.29a1.004 1.004 0 1 0-1.42-1.42l-5 5a1 1 0 0 0-.21.33 1 1 0 0 0 0 .76 1 1 0 0 0 .21.33l5 5a1.002 1.002 0 0 0 1.639-.325 1 1 0 0 0-.219-1.095L9.41 13H17a1 1 0 0 0 0-2Z"/></svg><span data-astro-cid-b5raizh3>Previous<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Databases</span></span></a><a href="/podme-website/docs/flows/" rel="next" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17.92 11.62a1.001 1.001 0 0 0-.21-.33l-5-5a1.003 1.003 0 1 0-1.42 1.42l3.3 3.29H7a1 1 0 0 0 0 2h7.59l-3.3 3.29a1.002 1.002 0 0 0 .325 1.639 1 1 0 0 0 1.095-.219l5-5a1 1 0 0 0 .21-.33 1 1 0 0 0 0-.76Z"/></svg><span data-astro-cid-b5raizh3>Next<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Operation flows</span></span></a></div></footer></div></div></main></div></div></div></div></body></html>
