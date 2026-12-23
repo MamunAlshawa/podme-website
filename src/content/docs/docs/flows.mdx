@@ -1,0 +1,1550 @@
+---
+title: Operation flow diagrams
+description: Command and subsystem operation flow diagrams.
+---
+
+End-to-end run-step diagrams for every `podmecli` command. Each diagram shows:
+the step order, the external command run at that step, the disk path touched, and
+where the error lands (fatal, or warning only).
+
+Identifiers (command, function, file path, flag, external tool) are taken
+verbatim from the code; explanations are in English.
+
+**Reading guide**
+
+| Symbol | Meaning |
+| --- | --- |
+| `✖` | Fatal — the command returns an error, `exit 1` |
+| `⚠` | Logged only, the flow continues |
+| `ℹ` | Behavior note that needs attention |
+| `$` | External command run |
+| `◆` | Decision point |
+| `✔` | Final output printed to the user |
+
+---
+
+### 0. Layer map
+
+```
+main.go
+└─ cmd.Execute()                            signal.NotifyContext(SIGINT, SIGTERM)
+   └─ rootCmd (cobra)                       PersistentPreRunE: sets up the slog handler
+      ├─ internal/dbservice                 shared service names · images · data paths
+      ├─ internal/logging                   stderr text + rotated JSON file log · tail for report
+      ├─ internal/store                     all logic
+      │  ├─ paths.go    config · store · app-cache · unit directories
+      │  ├─ config.go   config.json { Domain, Bind, Scheme, TLS, Email, ACMEStaging, Timezone }
+      │  ├─ exec.go     run / runOut / runTo / runStream + timeouts
+      │  ├─ compose.go  image: · ports: · network_mode: host scanning
+      │  ├─ quadlet.go  podlet → unit · `quadlets` record · appUnits (pod vs container)
+      │  ├─ caddy.go    Caddyfile · conf.d/<app>.caddy · reload + rollback · port validation
+      │  ├─ podman.go   podme-* volume ls / rm
+      │  ├─ repo.go     git clone atomic refresh · semver update check
+      │  ├─ apps.go     version · ListApps · InstalledApps
+      │  ├─ backup.go   zstd|tar export / import + path-traversal protection
+      │  ├─ lock.go     flock on ~/.config/podme/.lock for mutating work
+      │  ├─ stack.go    shared service registry · stack_*.go per service
+      │  ├─ appenv.go   Env token resolution
+      │  ├─ envfields.go optional user-editable env fields · UpdateAppEnv
+      │  ├─ bootstrap.go first-run hooks · bootstrap_*.go per app
+      │  └─ store.go    Install · Uninstall · Start · Stop · Status
+      ├─ internal/storegen                  manifest → generated store · validation
+      └─ internal/web                       HTTP layer for `serve`
+         ├─ server.go   Echo v5 · same-origin guard · error mapping · bind
+         ├─ api.go      /api/* → store
+         ├─ resources.go host CPU/memory/disk/network sampler + /api/resources
+         └─ ui.go       embedded single-page Nuxt SPA + deep-link fallback
+```
+
+#### Store lock
+
+`install`, `uninstall`, `setup`, `purge`, `update`, and both backup commands take
+an exclusive `flock` on `~/.config/podme/.lock`. Two terminals, or a CLI run
+against a served web UI, would otherwise interleave Caddy reloads,
+`daemon-reload`, and quadlet-record writes. The lock guards shared files only:
+`update` clones the store and `install` renders the compose and pulls images
+before taking it, so a slow download never blocks another operation. A failed
+pull leaves nothing registered. The config setters
+(`updateConfig`, config.go) and `SetPassword` (auth.go) take the same
+lock internally; no exported function calls them while already holding it.
+
+The lock is taken in the exported `store` functions. Nested calls must use the
+unexported variants: `flock` is not recursive, so re-locking the same file in
+one process blocks forever.
+
+A second, per-service lock (`~/.config/podme/.stack-<name>.lock`, for
+`mariadb`, `postgres`, `mongo`, `redis`, `valkey`, `meilisearch`) serializes
+the first install of each shared service, so two apps installed at the same
+time still create one instance and one volume per service. `ensureService`
+holds it around the installed check and the unexported `installApp`;
+`InstallApp` takes it when the app is itself a stack service. It is a separate
+file from `.lock` because installing the service takes the store lock itself.
+
+#### External dependencies
+
+| Tool | Used by |
+| --- | --- |
+| `podlet` | `install`, `setup` — compose → quadlet conversion (`internal/store/exec.go`) |
+| `podman` | `install` (pull), `purge`, `backup *`, `setup` (pull), caddy reload |
+| `systemctl --user` | `daemon-reload`, `start`/`stop`/`status`, `setup` |
+| `git` | `update` — store cloning |
+| `zstd` | `backup export` / `backup import` |
+
+#### Constants
+
+| Constant | Value | Where |
+| --- | --- | --- |
+| `caddyPort` | `1212` | `caddy.go` |
+| `caddyTLSPort` | `1213` | `caddy.go` |
+| `lowestHostPort` | `1024` | `caddy.go` |
+| `dirPerm` / `filePerm` | `0750` / `0600` | `paths.go` |
+| `volumePrefix` | `podme-` | `paths.go` |
+| `composeFileName` | `podman-compose.yml` | `paths.go` |
+| `metaFileName` | `podme-app.json` | `paths.go` |
+| `storeRepoURL` / `storeBranch` | `.../PodmeOfficialRepository.git` / `main` | `repo.go` |
+| `maxEntrySize` | 100 GiB | `backup.go` |
+
+#### Timeout table
+
+| Command | Timeout | Source |
+| --- | --- | --- |
+| `systemctl --user show <unit>` | 15 s | `store.go` |
+| `systemctl --user daemon-reload` | 30 s | `exec.go` |
+| `systemctl --user start\|stop <units>` | 2 min | `quadlet.go` |
+| `podlet ... compose` | 2 min | `quadlet.go`, `caddy.go` |
+| `podman pull` | 10 min | `store.go` (install), `caddy.go` (setup) |
+| `podman ps` / `volume ls` / `volume rm` | 30 s | `caddy.go`, `podman.go` |
+| `podman volume export` | 5 min | `backup.go` |
+| `podman volume inspect\|create\|import` | 5 min | `backup.go` |
+| `podman exec caddy reload` | 1 min | `caddy.go` |
+| `git clone` | 2 min | `repo.go` |
+
+---
+
+## Command flows
+
+### 1. `version`
+
+```
+════════════════════════════════════════════════════════════════════════════
+ podmecli version
+ source: cmd/ → store.CurrentVersion()   (apps.go)
+════════════════════════════════════════════════════════════════════════════
+
+  1  read the Version variable           store.Version
+     ├─ stamped by `just build`:  justfile → -X ...store.Version
+     └─ unstamped `go build` → "dev"
+  2  semver.NewVersion(Version)
+     ├─ ◆ parse error
+     │   └─ VersionInfo{ Version, Message: "development build" }
+     └─ parse ok
+         └─ VersionInfo{ v.Original(), Prerelease, "This is an alpha release..." }
+  3  print
+     ├─ ✔ "PodmeCli <version>"
+     ├─ ✔ "Prerelease: <pre>"        (only if Prerelease is not empty)
+     └─ ✔ "<message>"                 (only if Message is not empty)
+
+  ℹ No disk, systemd, or network operation is performed.
+```
+
+---
+
+### 2. `config show-domain`
+
+```
+════════════════════════════════════════════════════════════════════════════
+ podmecli config show-domain
+ source: cmd/ → store.Domain()   (config.go)
+════════════════════════════════════════════════════════════════════════════
+
+  1  compute the config path             ~/.config/podme/config.json
+  2  read the file                       loadConfig()
+     ├─ ◆ missing (IsNotExist)
+     │   └─ ⚠ "config file does not exist" → &Config{}   (not an error)
+     ├─ ◆ unreadable (permissions, etc.) → ✖ unreadable file ✖
+     └─ read ok → json.Unmarshal(&Config)
+  3  Domain() → (cfg.Domain, cfg.Domain != "")
+  4  is cfg.Domain empty?
+     ├─ yes → ✔ "Domain is not configured."
+     └─ no  → ✔ "<domain>"
+
+  ℹ A missing/unwritable config.json fails with ✖ on malformed JSON (it does
+    not pass silently).
+```
+
+---
+
+### 3. `config set-domain <domain>`
+
+```
+════════════════════════════════════════════════════════════════════════════
+ podmecli config set-domain <domain>
+ source: cmd/ → store.SaveDomain()   (config.go)
+════════════════════════════════════════════════════════════════════════════
+
+  1  take the argument                   cobra.ExactArgs(1)
+  2  SaveDomain(<arg>)   (config.go)
+     ├─ 2a validateDomain(<arg>)         DNS label check           ✖
+     │     ├─ empty      → ✖ "domain is empty"
+     │     └─ invalid    → ✖ "domain \"<d>\" contains an invalid label \"<l>\""
+     │       ✖ the file is never touched
+     ├─ 2b loadConfig()                  read existing settings    ✖
+     ├─ 2c cfg.Domain = <arg>            only the domain field changes
+     └─ 2d saveConfig(cfg)
+           ├─ configPath()                    ~/.config/podme/config.json
+           ├─ $ MkdirAll(~/.config/podme)     0750          ✖
+           ├─ json.MarshalIndent(cfg)                       ✖
+           └─ os.WriteFile(config.json)       0600          ✖
+  3  ✔ "Domain set to <domain>"
+
+  ℹ The domain is validated on WRITE: an invalid domain never enters the
+    config and does not have to wait for install.
+  ℹ saveConfig(cfg) writes the existing file as-is; SaveDomain reads it first
+    with loadConfig(), so it does not delete a field added later.
+  ℹ There are two different rules:
+     · app name → hostLabelPattern (underscore allowed, directory name)
+     · domain   → dnsLabelPattern  (underscore FORBIDDEN, cannot get a certificate)
+```
+
+---
+
+### 4. `apps`
+
+```
+════════════════════════════════════════════════════════════════════════════
+ podmecli apps
+ source: cmd/ → store.ListApps()   (apps.go)
+════════════════════════════════════════════════════════════════════════════
+
+  1  store directory                    ~/.cache/podme/PodmeOfficialRepository
+  2  read the directory                 os.ReadDir
+     └─ ◆ missing → ⚠ "run 'podmecli update' first" → (nil, nil)  [not an error]
+  3  for each subdirectory
+     ├─ ReadAppMeta(<storeDir>/<app>)  podme-app.json; missing → empty, malformed → ⚠
+     └─ ◆ meta.Name empty → Name = appName        (apps.go)
+  4  sort by name                       slices.SortFunc(strings.Compare(Name))
+  5  print
+     ├─ list empty → ✔ "No apps found in the store. Run 'podmecli update' ..."
+     └─ each app → ✔ "<name> -- <Description>"
+
+  ℹ If the store is not cloned, this is not an error; an empty list is returned.
+```
+
+---
+
+### 5. `apps installed`
+
+```
+════════════════════════════════════════════════════════════════════════════
+ podmecli apps installed
+ source: cmd/ → store.InstalledApps()   (apps.go)
+════════════════════════════════════════════════════════════════════════════
+
+  1  InstalledAppNames()               (repo.go)  — merged from two sources
+     ├─ A) ~/.config/containers/systemd/*.pod
+     │     └─ name = TrimSuffix(name, ".pod")
+     └─ B) ~/.cache/podme/<dir>/quadlets
+           └─ if a `quadlets` record exists, name = dir name
+     ◆ systemd directory missing → (nil, nil) → ⚠ "no installed apps"
+     ⓘ Union of A∪B. Caddy is `podme-caddy.container`, so it is not in A
+       and is not counted as an app.
+  2  merge metadata for each app         appsWithMeta(storeDir, names)
+     ├─ ReadAppMeta(<storeDir>/<app>)            ← preferred source
+     ├─ ◆ meta.AppNotes empty → fill in from the cache
+     └─ ◆ meta.Name empty → <app>                ← falls back to the app name
+  3  sort by name                       sort.Slice → Name
+  4  print
+     ├─ empty → ✔ "No apps installed."
+     └─ each app → ✔ "<name> -- <AppNotes>"
+
+  ℹ ListApps and InstalledApps use a **shared** metadata resolver
+    (appMeta / appsWithMeta, apps.go); the fallback and sorting are defined in
+    one place only. Even if the store directory is deleted, the name is never
+    empty.
+```
+
+---
+
+### 6. `update`
+
+```
+════════════════════════════════════════════════════════════════════════════
+ podmecli update
+ source: cmd/system.go → RefreshStore() + CheckAppUpdates()
+         (repo.go, repo.go)
+════════════════════════════════════════════════════════════════════════════
+
+  0  RequireTimezone()                         ✖
+     └─ ◆ config.json has no Timezone
+        └─ ✖ "no timezone configured, run 'podmecli config set-timezone <area/city>'"
+
+  ✔ "Checking for updates..."
+  ✔ "Refreshing app store..."
+
+  ── PHASE 1 · RefreshStore: never leaves a half-written store ──────────────
+
+   1  storeDir  = ~/.cache/podme/PodmeOfficialRepository
+      tempDir  = <storeDir>.tmp
+   2  $ rm -rf <tempDir>                            ⚠ log if it fails
+   3  $ mkdir -p ~/.cache/podme                     ✖
+   4  $ git clone --depth 1 --single-branch \
+             --branch main <storeRepoURL> <tempDir>          (2 min)
+      └─ ✖ error
+           ├─ ⚠ $ rm -rf <tempDir>
+           ├─ if clone output is non-empty, embed it in the error  (the real explanation)
+           └─ ✖ "cloning <url>: <err>: <output>"
+      └─ ✔ clone complete
+   5  $ rm -rf <tempDir>/.git                       ⚠
+   6  $ rm -rf <storeDir>                           ✖
+      └─ ✖ → ⚠ $ rm -rf <tempDir>  → ✖ error
+   7  $ mv <tempDir> <storeDir>                     ✖  ← ATOMIC SWITCH
+      └─ ✖ → ⚠ $ rm -rf <tempDir>  → ✖ error
+  ✔ "Store refreshed successfully."
+
+  ── PHASE 2 · CheckAppUpdates ───────────────────────────────────────────────
+
+   8  $ stat <storeDir>
+      └─ ◆ missing → ⚠ "skipping update check" → (nil, nil)
+   9  InstalledAppNames()                      (see flow 5)      ✖
+  10  ◆ no installed apps → ⚠ "no installed apps found" → done
+  11  compare versions for each app
+      ├─ installed = cache/<app>/podme-app.json  → Version
+      ├─ store     = store/<app>/podme-app.json  → Version
+      ├─ ◆ either is empty → ⚠ "missing version info, skipping"
+      ├─ ◆ semver parse error → ⚠ "version parsing failed, skipping"
+      ├─ ◆ store > installed → add to the list
+      └─ otherwise → ⚠ "app is up to date"
+  12  sort by name
+
+  13  print
+      ├─ list empty → ✔ "All apps are up to date."
+      └─ list non-empty → ✔ "Available updates:" + "  - <app>: <version>"
+
+  ℹ update only REPORTS; it does not upgrade the app. To upgrade, run
+    `podmecli install <app>` again.
+```
+
+---
+
+### 7. `setup [--domain]`
+
+```
+════════════════════════════════════════════════════════════════════════════
+ podmecli setup [--domain <domain>]
+ source: cmd/setup.go → SaveDomain() + RequireDomain() + configureTimezone()
+         + InstallCaddy()   (config.go, caddy.go)
+════════════════════════════════════════════════════════════════════════════
+
+  1  ◆ --domain given
+     ├─ yes → SaveDomain(flag)                     ✖  ("saving domain: ...")
+     │         ├─ validateDomain + load + save      → overwrites the config
+     │         └─ ✔ "Domain set to <domain>"
+     └─ no  → leave config untouched
+  2  RequireDomain()                                     ✖
+     └─ ◆ domain still empty in config
+        └─ ✖ "no domain configured, run 'podmecli setup --domain example.com' ..."
+  3  timezone
+     ├─ --timezone given → SaveTimezone(flag)                 ✖  validated against /usr/share/zoneinfo
+     ├─ stored zone exists → leave it
+     ├─ TTY → "Timezone [<host zone>]:" → empty answer saves the host zone
+     └─ no TTY → save the host zone
+  ✔ "Setting up the Podme caddy reverse proxy..."
+
+  ── PHASE A · Caddyfile + compose files ────────────────────────────────────
+
+   4  dir = ~/.config/podme/caddy
+      $ mkdir -p <dir>/conf.d                                              ✖
+   5  CaddyBind() → config.json "Bind" (default 127.0.0.1)                 ✖
+   6  write Caddyfile                    <dir>/Caddyfile              0644 ✖
+      ├─ http_port 1212   → cannot fall back to privileged 80
+      ├─ https_port 1213  → cannot fall back to 443
+      ├─ :1212 { bind <Bind>; header -Server -X-Powered-By -Alt-Svc; 404 }
+      ├─ all modes: <domain>  (+ tls internal, + HSTS for acme)
+      │  └─ reverse_proxy 127.0.0.1:8090            (web UI at apex)
+      ├─ acme → global email / acme_ca (staging) lines
+      └─ import /etc/caddy/conf.d/*.caddy
+   7  write compose                      <dir>/podman-compose.yml     0644 ✖
+      ├─ name: podme-caddy
+      ├─ image: docker.io/library/caddy:<pinned 2.x.y>-alpine
+      ├─ network_mode: host              ← the only way to reach app ports
+      ├─ security_opt: label:level:s0    ← fixed SELinux level across restarts
+      ├─ mounts: Caddyfile → ro, conf.d → ro
+      └─ volumes: podme-caddy-data, podme-caddy-config
+
+  ── PHASE B · quadlet generation + autostart + start ───────────────────────
+
+   8  lookPodlet()                                                     ✖
+   9  $ podlet --unit-directory --overwrite --install compose <dir>/podman-compose.yml  (2 min) ✖
+      └─ unit = podme-caddy.container   (writes directly into the systemd directory)
+  10  ◆ --install adds [Install] WantedBy=default.target; the Quadlet generator
+      applies it, so the proxy starts after a reboot without a manual symlink
+  11  $ systemctl --user daemon-reload                                          ✖
+  12  $ podman pull docker.io/library/caddy:<pinned 2.x.y>-alpine                  (10 min) ✖
+  13  $ systemctl --user start podme-caddy.service                     (2 min) ✖
+  14  unitStatus(podme-caddy) must report active                      ✖
+  15  reloadCaddy()  → apply a rewritten Caddyfile to the running proxy       ✖
+  16  regenerateRoutes() → rewrite conf.d/<app>.caddy for the current mode    ✖
+      ├─ NoRoute shared services are skipped; stale site files are removed
+      ├─ skips other apps without a usable "Port"
+      └─ writeCaddySite rolls each file back when caddy rejects it
+  17  ◆ Linger=no → ⚠ "run 'loginctl enable-linger <user>'"
+
+  ✔ "Podme caddy is running (unit: podme-caddy.service)"
+  ✔ blank line
+  ✔ "listening on <Bind>:1212" + outer proxy snippet (CaddyPort() = 1212)
+
+  ℹ Idempotent: re-running regenerates the proxy definition and does not touch
+    the per-app site files in conf.d/.
+  ℹ setup only saves the domain; it does not install apps.
+```
+
+---
+
+### 8. `install <app>` `[--domain <domain>] [--mount ...] [--env KEY=value]`
+
+```
+════════════════════════════════════════════════════════════════════════════
+ podmecli install <app> [--domain <domain>] [--mount ...] [--env KEY=value]
+ source: cmd/apps.go · web/api.go → store.InstallApp(app, InstallOptions)
+         (install.go); the CLI and the API share this one entry point
+════════════════════════════════════════════════════════════════════════════
+
+  0  RequireTimezone()                 config.go                       ✖
+     └─ ◆ config.json has no Timezone
+        └─ ✖ "no timezone configured, run 'podmecli config set-timezone <area/city>'"
+     ResolveDomain(--domain)            config.go
+     └─ a flag wins over config.json; an empty domain fails at step 3.3
+
+  A  lock ────────────────────────────────────────────── (see "Store lock")
+  1  prepareAppConfig                  install.go · mounts.go · appenv.go · envfields.go
+     ├─ ◆ --mount or --clear-mounts  → saveAppMountsUnlocked (replaces saved folders)
+     ├─ ◆ --env                       → validate optional envFields and save only
+     │                                  declared optional keys ("" resets default)
+     ├─ prepareMounts                 → creates ~/Podme/<app>/<slug> for every
+     │                                 required slot that has no path yet
+     └─ resolveEnvTokens              → @generate secrets and @stack credentials
+                                       are saved in config/apps/<app>.json 0600
+        └─ ◆ unknown token → ✖ before anything is downloaded
+     unlock
+
+  2  ensureStack (app's Requires)     stack.go
+     ├─ lockStackService(name) → .stack-<name>.lock, released on return
+     ├─ service not installed → installApp(service) while holding that lock:
+     │                           one shared instance, one volume for all apps
+     ├─ already installed     → startApp
+     ├─ ready                 → mariadb SELECT 1 via socket; postgres pg psql;
+     │                           mongo mongosh ping; redis/valkey PING;
+     │                           meilisearch health via podman exec curl/wget
+     │                           inside its container (retry up to 90 s)       ✖
+     └─ provision             → mariadb: DB/user/password + DROP root@%
+                                postgres: role/database via psql
+                                mongo: user in admin with dbOwner roles
+                                redis/valkey: ACL SETUSER ... &* +@all
+                                meilisearch: share the service master key
+        ⓘ database apps get their own podme_<app> database/user/password or ACL
+          user inside the one shared service; Meilisearch shares one master key
+        ⓘ @stack host/port resolve to the shared Podman network alias
+          (<service>) and its container port; shared services publish no host ports
+        ⓘ SQL/scripts travel on stdin, passwords ride in env or stdin prompts,
+          and CmdError redacts known secrets from errors and logs
+
+  3  renderApp (no lock, writes nothing)                               install.go
+     3.1 $ stat <storeDir>
+          └─ ◆ missing → ✖ "<app>: store not found: run 'podmecli update' first"
+     3.2 $ stat <storeDir>/<app>/podman-compose.yml
+          └─ ◆ missing → ✖ "<app>: is not in the store"
+     3.3 ◆ domain empty → ✖ "<app>: domain is required but not provided"
+     3.4 env placeholders, only when the compose references ${VAR}
+          ├─ read Env map from <storeDir>/<app>/podme-app.json
+          ├─ TZ ← the configured Timezone (overrides the manifest default)
+          ├─ each ${KEY} ← the saved value, or the token resolved now
+          │  (@domain and @url follow the current domain and scheme)
+          └─ ◆ key not in Env → ✖ "<app>: is missing <keys> in its podme-app.json env"
+     3.5 ${DOMAIN} ← domain
+          └─ ◆ ${...} left → ✖ "<app>: has unresolved placeholders in its compose file"
+     3.6 ◆ app has a site → requireCaddy() (✖ ErrCaddySetupRequired)
+          and validateSiteHost(app, domain) (✖ "cannot be published")
+     3.7 AppPort(app) → parseAppPort     caddy_ports.go
+          └─ ◆ empty / not a number / < 1024 / > 65535 / 1212 / 1213 / 8090 → ✖
+     3.8 injectMounts: saved host folders → "/host:/target:z" (":ro,z")  ✖
+  4  pull images (no lock)              install.go
+     └─ per image $ podman pull <image>          (10 min, stream) ✖
+        └─ a failure leaves no cache compose, route or unit behind
+
+  B  lock
+  5  registerApp                        install.go
+     5.1 $ mkdir -p <cacheDir>; write <cacheDir>/podman-compose.yml       0600 ✖
+     5.2 ◆ route → warnPortDrift(app, port, compose)   caddy_ports.go  ⚠ warning only
+     5.3 app has a site → SetCaddyRoute(ctx, app, domain, port)   (subsystem S2)
+          ├─ conf.d/<app>.caddy 0600; reload rejected → rollback and ✖
+          └─ a route created here is removed again if a later step fails
+     5.4 ◆ sharedNetwork (shared service or app Requires):
+         write systemdDir/podme.network ([Network] NetworkName=podme), then
+         patch generated .pod units: Network=podme.network + NetworkAlias=<service>
+         host-network apps requiring a shared service → ✖
+     5.5 generateQuadlets(...)                 quadlet.go  (subsystem S1)
+          ├─ usePod = !composeUsesHostNetwork; podlet --pod or plain containers
+          ├─ podlet's .pod units get the shared network/alias patched in
+          └─ generated units get the fixed SELinux level s0
+     5.6 deferred: a later failure removes the copied unit files
+     5.7 remove units that are in the old record but were not regenerated ⚠ only
+     5.8 $ systemctl --user daemon-reload                          (30 s)     ✖
+     5.9 writeQuadletRecord(app, units) → <cacheDir>/quadlets               ✖
+     5.10 copy podme-app.json to the cache                     ⚠ warning only
+     unlock
+
+  6  startApp                           lifecycle.go  (see flow 10)
+     ├─ patch old unit labels, relabel volumes once
+     └─ already active → skip; else $ systemctl --user start <unit>
+        └─ ✖ → "<app>: installed, but failed to start: ..." (the install stays)
+  6b ◆ app has a first-run bootstrap → bootstrap.go
+     ├─ wait for LinuxServer `[ls.io-init] done.` for this start
+     ├─ nextcloud: poll `occ status` ≤2 min, then PHP stdin wrapper invokes
+     │  `occ maintenance:install --database=mysql ...` (≤5 min) with secrets
+     │  from env, then system:set trusted_domains / overwriteprotocol /
+     │  overwrite.cli.url
+     ├─ projectsend: PHP stdin script writes /config/projectsend/sys.config.php,
+     │  then runs ProjectSend installer queries (DB schema + admin) as abc
+     └─ mastodon: patch nginx X-Forwarded-Proto to $http_x_forwarded_proto and
+        s6-svc -h svc-nginx so Rails force_ssl does not redirect-loop
+        ⓘ every hook is idempotent and runs after startApp
+  7  ◆ app is a stack service → harden   stack.go
+     └─ mariadb: DROP USER 'root'@'%'    ✖ "installed and started, but ..."
+
+  ✔ "<app> installed successfully."
+
+  ℹ Images are pulled at step 4, not at start, so start needs no registry and
+    works offline.
+  ⚠ The only non-fatal steps are 5.2, 5.7 and 5.10; they only log. A failed
+    install removes the route it created (5.3) and the units it copied (5.6);
+    only the rendered cache compose stays behind, which `uninstall` removes.
+```
+
+---
+
+### 8b. `config set-env <app>` `[--env KEY=value]`
+
+```
+════════════════════════════════════════════════════════════════════════════
+ podmecli config set-env <app> [--env KEY=value ...]
+ source: cmd/config.go → store.UpdateAppEnv(app, env)   (envfields.go)
+════════════════════════════════════════════════════════════════════════════
+
+  1  validateStoreApp + storeMeta        envfields.go
+     └─ ◆ app has no EnvFields → ✖ "<app>: has no optional env settings"
+  2  validateOptionalEnv
+     └─ ◆ key not declared optional → ✖ "env <key> is not an optional setting"
+  3  require installed                  InstalledAppNames / AppStatus
+  4  lock → saveOptionalEnvUnlocked      only declared optional keys
+        "" or the manifest default clears the override; generated/stack/
+        required values and all other saved config stay untouched
+     unlock
+  5  renderApp (no pull) → lock → registerApp (compose · route · quadlets ·
+     daemon-reload) → unlock
+  6  app was active → $ systemctl --user restart <unit>; stopped stays stopped
+  ✔ "<app> optional environment updated."
+```
+
+---
+
+### 9. `uninstall <app>` (alias: `remove`) `[--all]`
+
+```
+════════════════════════════════════════════════════════════════════════════
+ podmecli uninstall <app> [--all]
+ source: cmd/ → store.UninstallApp()   (store.go)
+════════════════════════════════════════════════════════════════════════════
+
+  1  ◆ app == "podme-caddy"
+     └─ ✖ "podme-caddy: is the Podme reverse proxy, not an app; remove it by
+            deleting its unit"                                     store.go
+  2  compute cacheDir / systemdDir
+  3  appQuadlets(app)                   quadlet.go
+     ├─ A) check the record first: ~/.cache/podme/<app>/quadlets
+     └─ B) if there is no record (older installs), glob: systemdDir/<app>*.container
+                                        + stat: systemdDir/<app>.pod
+  4  ◆ quadlets empty AND cacheDir missing
+     └─ ✖ "<app>: is not installed (run 'podmecli install <app>')"
+  5  ◆ if quadlets exist → systemctlAction(app, "stop")     2 min      ✖ FATAL
+     └─ ✖ "<app>: stopping it before uninstalling, nothing has been removed"
+        ⓘ This is the only fatal step: if a running app's unit files are
+          deleted from under it, containers that can no longer be stopped are
+          left behind.
+
+  ── FROM HERE ON, BEST-EFFORT: no error fails the command ──────────────────
+
+   6  $ systemctl --user daemon-reload                              ⚠
+   7  $ rm -rf ~/.cache/podme/<app>                 (the record is here too!)   ⚠
+   8  delete each unit file: systemdDir/<unit>                     ⚠
+   9  RemoveCaddyRoute(app)                         caddy.go      ⚠
+      ├─ ◆ caddy not installed → ⚠ "skipping route removal"
+      ├─ ◆ site file missing → silent return
+      ├─ $ rm <dir>/conf.d/<app>.caddy                              ⚠
+      └─ reloadCaddy()                                              ⚠
+  10  ◆ --all
+      ├─ no → skip
+      └─ yes
+         ├─ $ podman volume ls --format {{.Name}}  | grep "podme-<app>-"   ⚠
+         └─ $ podman volume rm <name>  (each one)                          ⚠
+   ✔ "<app> uninstalled successfully."
+
+  ℹ Step 7 deletes the cache; step 8's unit list was already read in step 3 —
+    that is why the order matters.
+```
+
+---
+
+### 10. `start <app>`
+
+```
+════════════════════════════════════════════════════════════════════════════
+ podmecli start <app>
+ source: cmd/ → store.StartApp()   (store.go)
+════════════════════════════════════════════════════════════════════════════
+
+  1  AppStatus(app)                    store.go
+     ├─ appUnits(app) → []unit
+     ├─ ◆ no units → ✖ "<app>: is not installed (run 'podmecli install <app>')"
+     ├─ for each unit $ systemctl --user show <unit> --no-pager   (15 s)
+     └─ combined state (see subsystem S5)
+  2  ensureInstalledSELinuxLabels(app)   selinux.go
+     ├─ patch old units: container SecurityLabelLevel=s0,
+     │                    pod PodmanArgs=--security-opt label=level:s0
+     └─ changed → $ systemctl --user daemon-reload                     ✖
+  3  relabelAppVolumes(app)              selinux.go
+     ├─ skip when SELinux is off or <cacheDir>/selinux-level exists
+     ├─ app-owned volumes → $ podman unshare chcon -R -l s0 <mountpoint>  ✖
+     └─ write <cacheDir>/selinux-level                                 ✖
+  4  ◆ ActiveState == "active"
+     ├─ yes → ⚠ "app is already running, skipping start" → ✔ success
+     └─ no  → continue
+  5  systemctlAction(app, "start")
+     ├─ appUnits(app)
+     ├─ ◆ no units → ✖ "not installed"
+     └─ $ systemctl --user start <unit>...                  (2 min)     ✖
+   ✔ "<app> started successfully."
+
+  ℹ Images were pulled at install time, so start never needs the registry and
+    works offline.
+  ℹ The fixed SELinux level keeps named-volume files readable after systemd
+    recreates a pod with new MCS categories.
+```
+
+---
+
+### 11. `stop <app>`
+
+```
+════════════════════════════════════════════════════════════════════════════
+ podmecli stop <app>
+ source: cmd/ → store.StopApp()   (store.go)
+════════════════════════════════════════════════════════════════════════════
+
+  1  AppStatus(app)                    store.go  (same as flow 1)
+     └─ ◆ no units → ✖ "<app> is not installed"
+  2  ◆ ActiveState == "inactive"
+     ├─ yes → ⚠ "app is already stopped, skipping stop" → ✔ success
+     └─ no  → continue
+  3  systemctlAction(app, "stop")
+     └─ $ systemctl --user stop <unit>...                  (2 min)     ✖
+   ✔ "<app> stopped successfully."
+
+  ℹ "failed" is not "inactive", so stop still runs.
+```
+
+---
+
+### 12. `status <app>`
+
+```
+════════════════════════════════════════════════════════════════════════════
+ podmecli status <app>
+ source: cmd/ → store.AppStatus()   (store.go)
+════════════════════════════════════════════════════════════════════════════
+
+  1  appUnits(app)                     quadlet.go  (see subsystem S5)
+     ├─ record: ~/.cache/podme/<app>/quadlets
+     ├─ if <name>.pod exists → returns a single unit: <name>-pod.service
+     └─ otherwise → <name>.service for each quadlet
+     └─ ◆ list empty → ✖ "<app>: is not installed (run 'podmecli install <app>')"
+  2  unitStatus() for each unit         store.go
+     ├─ $ systemctl --user show <unit> --no-pager           (15 s)     ✖
+     ├─ split output into "Key=Value" lines
+     └─ ◆ ActiveState empty → ✖ "service not found"
+  3  choose the combined state          store.go
+     └─ if i == 0 || state.ActiveState == "active" then status = state
+        ⓘ An app with multiple units appears active if ANY unit is active.
+  4  print
+     ├─ ✔ "App: <app>"
+     ├─ ✔ "Status: <ActiveState> (<SubState>)"
+     └─ ◆ AppMetaFor(app).NoRoute
+          ├─ yes → ✔ "No web interface (service app)."
+          └─ no  → AppURL(app) → (url, ok)
+               ├─ ok  → ✔ "Access URL: <url>"
+               └─ no  → (no domain; skipped silently)
+
+  ℹ status only reads systemd state; it does not check container health.
+  ℹ The "getting status of <app>: " prefix was REMOVED. Errors now come as
+    "<app>: ..." via store.AppError (the cmd layer does not inspect text);
+    statusCmd therefore does not add its own prefix.
+```
+
+---
+
+### 13. `purge`
+
+```
+════════════════════════════════════════════════════════════════════════════
+ podmecli purge
+ source: cmd/ → store.PurgeVolumes()   (podman.go)
+════════════════════════════════════════════════════════════════════════════
+
+  1  listVolumes(ctx, "podme-")        podman.go
+     └─ $ podman volume ls --format {{.Name}}          (30 s)     ✖
+        └─ filter out names not starting with "podme-"
+  2  ◆ no volumes → ⚠ "no Podme volumes found" → ✔ "All Podme volumes purged."
+  3  for each volume
+     └─ $ podman volume rm <name>                     (30 s)     ⚠
+   ✔ "All Podme volumes purged."
+
+  ℹ NO UNDO. Deletes all `podme-*` volumes; apps use the `podme-<app>-*`
+    naming (including caddy: podme-caddy-data, podme-caddy-config). Unit files
+    and caddy routes STAY in place; only container data is lost.
+  ℹ Run `podmecli backup export` first.
+```
+
+---
+
+### 14. `backup export [dest]`
+
+```
+════════════════════════════════════════════════════════════════════════════
+ podmecli backup export [dest]
+ source: cmd/ · web/api.go → store.BackupExport()   (backup.go)
+════════════════════════════════════════════════════════════════════════════
+
+  1  determine dest
+     └─ if omitted, DefaultBackupPath() = ~/Podme/backup/podme.tar.zst  backup.go
+  2  $ mkdir -p $(dirname <dest>)                                       0750 ✖
+  3  lock (held for the whole export)  and $ mktemp -d /tmp/podme-backup-XXXX
+  4  listVolumes(ctx, "podme-")                                     30 s  ✖
+  5  ◆ no volumes → return without an archive
+     └─ ✔ "No Podme volumes found to backup."
+        ⓘ With no volumes, apps are NOT stopped (list first, stop later)
+  6  writeConfigArchive → <tmp>/config.tar                             ✖
+     ├─ config.json and apps/*.json, mode 0600 inside the tar
+     ├─ installed.txt: the app names, so a restore knows what to reinstall
+     └─ auth.json and caddy/ are left out on purpose
+        ⓘ This runs before anything is stopped, so a failure leaves apps running.
+  7  stopAllApps(ctx)                  backup.go
+     ├─ InstalledAppNames()                                              ✖
+     ├─ AppStatus() for each app                                         ✖
+     ├─ ◆ "inactive" → ⚠ "already stopped, skipping"
+     └─ StopApp()  → $ systemctl --user stop <unit>...                   ✖
+  8  export each volume                backup.go
+     ├─ $ podman volume export <volume>  →  <tmp>/<volume>.tar     (5 min) ✖
+     └─ ◆ error → ⚠ log, delete the tmp file, add to the "failed" list
+  9  ◆ the "failed" list is not empty
+     └─ ✖ "failed to export N of M volumes: [...]"     ← ALL-OR-NOTHING
+        ⓘ dest is NOT changed, and the stopped names are still reported.
+ 10  $ mktemp <dest>/.podme-backup-XXXXXXXX.tmp             0600 from start ✖
+ 11  packZstd(<tmpArchive>, <tmp>, [config.tar, <volume>.tar ...])          ✖
+     ├─ $ zstd --compress -10 -  → stdout to the already-0600 file  ← io.Pipe
+     ├─ config.tar first, then each volume tar (Mode 0644)
+     └─ chmod 0600 + fsync before rename                          ✖
+ 12  $ rename <tmpArchive> <dest>                                  ← ATOMIC ✖
+     └─ the archive keeps mode 0600 from the first byte through rename
+ 13  ✔ BackupResult{Volumes, Apps, Stopped}
+     └─ CLI: "Backup exported to <dest> (N volumes, settings for M apps)"
+
+  ℹ Apps are stopped and left STOPPED; restarting them is the user's job.
+```
+
+---
+
+### 15. `backup import <file>`
+
+```
+════════════════════════════════════════════════════════════════════════════
+ podmecli backup import <file>
+ source: cmd/ · web/api.go → store.BackupImport()   (backup.go)
+════════════════════════════════════════════════════════════════════════════
+
+  1  lock and $ open <file>                                             ✖
+  2  stopAllApps(ctx)                    (same as flow 14 step 7)        ✖
+  3  importFromArchive(ctx, file)                        backup.go
+     ├─ $ zstd --decompress -c -     ← Stdin = <file>
+     └─ stream with tar.NewReader(zstd stdout):
+        ├─ Next() → ✖ error → fail(): kill zstd + "reading tar"
+        ├─ ◆ hdr.Typeflag != TypeReg → SKIP
+        ├─ ◆ hdr.Size > 100 GiB  → ✖ "exceeds max size"
+        ├─ ◆ filepath.Base(hdr.Name) != hdr.Name
+        │     └─ ✖ "invalid archive entry: path traversal not allowed"
+        ├─ ◆ name == "config.tar" → restoreConfigArchive(tr)
+        │     ├─ config.json     → ~/.config/podme/config.json            0600
+        │     ├─ apps/<app>.json → apps/<app>.json (the app name is validated)
+        │     ├─ installed.txt   → the app list (invalid names are dropped)
+        │     └─ unknown members are skipped
+        ├─ ◆ no ".tar" suffix → SKIP
+        ├─ ◆ volume name is not ^podme-[a-zA-Z0-9_-]+$
+        │     └─ ✖ "invalid volume name in archive"
+        │        ⓘ An archive with config.tar fails here on a Podme too old
+        │           for it, before any volume is touched.
+        └─ restoreVolume(ctx, <volume>, entry)          backup.go
+           ├─ $ podman volume inspect <volume>; missing → $ podman volume create
+           └─ $ podman volume import <volume> -   ← Stdin = tar entry   5 min ✖
+  4  $ zstd Wait → ✖ "zstd decompression"
+  5  ◆ no volumes imported → ✖ "archive contains no podme volume entries"
+  6  ✔ BackupResult{Volumes, Apps, Stopped}
+     └─ CLI: "Imported N volume(s) and the settings of M app(s)"
+             "Reinstall the apps to recreate their units: podmecli install <apps>"
+
+  ℹ Units are not part of a backup. After an import run `podmecli setup`, then
+    `podmecli install <app>` for each listed app; the install reattaches the
+    restored volumes and reuses the restored settings.
+  ℹ A path traversal or invalid name in one entry fails the WHOLE import; a
+    partial restore is possible (entries are applied in order).
+```
+
+---
+
+### 16. `serve [--addr]`
+
+```
+════════════════════════════════════════════════════════════════════════════
+ podmecli serve [--addr 127.0.0.1:8090]
+ source: cmd/ → web.Serve()   (internal/web/server.go)
+════════════════════════════════════════════════════════════════════════════
+
+  1  ◆ PasswordSet() == false:
+     ├─ interactive → prompt on /dev/tty without echo (enter + confirm ≥8 chars)
+     │                 → SetPassword → auth.json (0600)
+     └─ no terminal service → ✖ "no web UI password is set; run
+          'podmecli config set-password' from a terminal..." before listening
+  2  ◆ --addr is not loopback → ⚠ stderr warning (password crosses the network in clear HTTP)
+  3  ✔ "Podme web UI: http://<addr>"
+  4  echo.New()                       slog logger · HTTPErrorHandler · guard
+  5  registerAPI                      internal/web/api.go
+     ├─ public: /api/health, /api/auth/{status,login,logout}
+     └─ g.Group("", requireAuth)     every other route needs the session cookie
+  6  registerUI                       internal/web/ui.go   ← //go:embed all:dist
+     └─ single-page SPA: home = resources widget + installed app cards;
+        Apps and Settings modals in the header; /login and /welcome for
+        auth and timezone; legacy /store, /resources, /settings redirect to /
+  7  $ echo.StartConfig{Address, GracefulTimeout: 10s}.Start(ctx, e)
+     ├─ ✖ bind failure
+     └─ ctx cancelled (SIGINT/SIGTERM) → graceful shutdown within 10 s
+
+  ℹ Nothing on disk, systemd, or podman runs at startup. Every route calls into
+    internal/store, so the flows above apply unchanged.
+  ℹ install.sh runs this as podmecli-serve.service; caddy proxies the bare
+    domain to it, so the UI needs no extra firewall port.
+  ℹ One log line per request: request_id, method, path, status, latency,
+    remote_ip, user_agent. 4xx warn, 5xx error, else info, so a production
+    'warn' build shows failures only and -v shows everything. The unit sends
+    stderr to the journal (SyslogIdentifier=podmecli).
+```
+
+#### Auth
+
+```
+  ~/.config/podme/auth.json   mode 0600   {"hash": "<bcrypt>", "secret": "<base64>"}
+  cookie podme_session = "<unix-expiry>.<base64 HMAC-SHA256(secret, expiry)>"
+    HttpOnly, SameSite=Lax, Path=/, MaxAge 7 days, Secure when scheme is https
+  login attempts are serialized by one non-blocking slot; concurrent
+  requests answer 429 (Retry-After) instead of racing past the counter
+  5 failures per minute → 429 (Retry-After) until the window passes
+  JSON bodies are capped at 64 KiB (public /api/auth/* included)
+  password setup   → podmecli config set-password, installer, or serve prompt
+                     on /dev/tty; no public HTTP setup endpoint exists
+  password change  → new random secret → every existing cookie stops verifying
+  forgotten password → delete auth.json, run podmecli config set-password,
+                     reload the page (no HTTP setup mode)
+  /api/auth/status also reports timezoneSet; until it is true the UI redirects
+  every page to /welcome, which saves the first timezone
+```
+
+#### API routes
+
+| Method | Path | Store call |
+| --- | --- | --- |
+| GET | `/api/health` | `CurrentVersion` (public) |
+| GET | `/api/auth/status` | `PasswordSet` + `SessionValid` (public) |
+| POST | `/api/auth/login` \| `/logout` | `CheckPassword` → `IssueSession` \| clear cookie (public) |
+| GET | `/api/apps` | `StoreAppNames` + `AppMetaFor` |
+| GET | `/api/installed` | `InstalledAppNames` + `AppStatus` per app |
+| GET | `/api/resources` | latest resource snapshot (CPU, memory, disk `/`, network rates) |
+| GET | `/api/apps/:app/icon` | `ReadAppIcon` (`icon.png` only, PNG signature checked; nosniff) |
+| GET | `/api/apps/:app/status` | `AppStatus` |
+| GET | `/api/apps/:app/mounts` | `AppMountSlots` |
+| GET | `/api/apps/:app/env` | `AppEnv` (hidden `__` keys omitted) |
+| GET | `/api/apps/:app/env-fields` | `AppEnvFields` (optional editable fields) |
+| POST | `/api/apps/:app/install` | `InstallApp` with `InstallOptions{Domain, Mounts, Env}` |
+| PUT | `/api/apps/:app/env` | `UpdateAppEnv` (optional fields, re-render + restart) |
+| DELETE | `/api/apps/:app?all=1` | `UninstallApp` |
+| POST | `/api/apps/:app/start` \| `/stop` | `StartApp` \| `StopApp` |
+| GET/PUT | `/api/config/domain` | `Domain` / `SaveDomain` |
+| GET/PUT | `/api/config/bind` | `CaddyBind` + `CaddyRunning` / `SaveBind` |
+| PUT | `/api/config/scheme` | `SaveScheme` |
+| GET/PUT | `/api/config/timezone` | `Timezone` + `HostTimezone` + `Timezones` / `SaveTimezone` |
+| GET | `/api/config/tls` | `TLSMode` + `Email` + `ACMEStaging` + `PublicScheme` |
+| PUT | `/api/config/tls` | `SaveTLSSettings` → `InstallCaddy` |
+| GET | `/api/tls/ca` | `RootCA` (`podman exec … cat root.crt`) |
+| POST | `/api/setup` | `SaveDomain`? → `RequireDomain` → `InstallCaddy` |
+| POST | `/api/update` | `RefreshStore` → `CheckAppUpdates` |
+| GET | `/api/podme/check` | `UpdateAvailable` (GitHub release) |
+| POST | `/api/podme/update` | `UpdateAvailable` → `InstallRelease` |
+| POST | `/api/backup/export` \| `/import` | `BackupExport` \| `BackupImport` |
+| DELETE | `/api/volumes` | `PurgeVolumes` (body `{"confirm":"purge"}`) |
+
+#### Request guard
+
+```
+  requireAuth                           internal/web/auth.go
+  ├─ public route → pass
+  ├─ ◆ no/invalid/expired podme_session   → ✖ 401
+  └─ pass           (icons are behind it too; <img> sends cookies same-origin)
+
+  sameOriginGuard                       internal/web/server.go
+  ├─ GET / HEAD / OPTIONS → pass
+  ├─ ◆ no X-Podme-Request header          → ✖ 403   (blocks cross-site forms)
+  ├─ ◆ Origin present and != Host         → ✖ 403
+  ├─ ◆ body present and not JSON          → ✖ 415
+  └─ pass
+```
+
+#### UI serving
+
+```
+  e.RouteNotFound("/*")                 internal/web/ui.go
+  ├─ path starts with "api/"  → ✖ 404 JSON
+  ├─ file exists in dist      → serve it
+  │    └─ "_nuxt/*" → Cache-Control: public, max-age=31536000, immutable
+  ├─ else                     → dist/index.html (SPA deep links), no-cache
+  └─ ◆ index.html missing     → ✖ 404 "ui is not built (run 'just ui')"
+
+  ℹ `just ui` writes web/.output/public into internal/web/dist before go build.
+    Only dist/.gitkeep is committed, so a plain `go build` still compiles.
+  ℹ The authenticated UI is one page (`web/app/pages/index.vue`):
+    `ResourcesWidget.vue` polls `/api/resources` every 2 seconds and installed
+    apps are shown directly on the home page. `AppsModal.vue` handles store
+    browsing, search, install detail and host-folder inputs;
+    `SettingsModal.vue` covers proxy/TLS/bind, timezone, store refresh,
+    Podme updates, backup and purge; `CredentialsModal.vue` shows app notes and
+    generated env values. Existing `/store`, `/resources` and `/settings`
+    paths redirect to `/` in middleware/auth.global.ts.
+```
+
+---
+
+## Subsystem flows
+
+### S1. `quadlet` — compose → systemd unit conversion
+
+```
+════════════════════════════════════════════════════════════════════════════
+ generateQuadlets(ctx, podlet, composePath, systemdDir, usePod)
+ quadlet.go
+════════════════════════════════════════════════════════════════════════════
+
+  1  $ mktemp -d /tmp/podme-quadlet-XXXXXX          (defer: rm -rf)      ✖
+  2  build argv
+     ├─ $ podlet --file <tmpDir> --overwrite compose
+     ├─ ◆ usePod → + --pod
+     └─ + <composePath>
+  3  runOut(...)                                              (2 min)     ✖
+     ├─ ⚠ "running podlet" (compose, pod)
+     └─ ◆ if output is non-empty, embed it in the error: "podlet: <err>: <output>"
+  4  $ ls <tmpDir>                                             readDir   ✖
+  5  for each file (directories are skipped)
+     ├─ copyFile(<tmp>/<name> → systemdDir/<name>)
+     │    ├─ $ mkdir -p $(dirname <dst>)                             0750 ✖
+     │    ├─ $ write <dst>                                            0600 ✖
+     │    └─ ⚠ "copied file"
+     ├─ patchSELinuxUnitFile(dst, name)
+     │    ├─ .container → add SecurityLabelLevel=s0 under [Container]
+     │    ├─ .pod → add PodmanArgs=--security-opt label=level:s0 under [Pod]
+     │    └─ existing level/args left unchanged
+     └─ names ← append(<name>)
+  6  slices.Sort(names)   →  return
+  7  (caller) writeQuadletRecord(app, names)   →  <cacheDir>/quadlets
+  8  (caller) $ systemctl --user daemon-reload
+
+  ── pod or container? ─────────────────────────────────────────────────────
+
+  usePod = !composeUsesHostNetwork(<composePath>)        compose.go
+           └─ is there a "network_mode: host" line? (EqualFold "host")
+
+   NO host-network                    host-network PRESENT
+   ─────────────────────              ─────────────────────
+   podlet --pod                       podlet ( NO --pod )
+   → <project>.pod                    → <service>.container (for each service)
+   → <name>-pod.service               → <name>.service
+   appUnits() returns a SINGLE unit   appUnits() returns EVERY unit
+   systemd starts/stops the pod as    each container is managed independently
+   one unit
+                                      jellyfin · rustdesk run this way
+
+  ℹ This branch is required because podman does not allow host networking
+    inside a pod.
+```
+
+---
+
+### S2. `caddy` — route writing, reload and rollback
+
+```
+════════════════════════════════════════════════════════════════════════════
+ writeCaddySite(ctx, app, content) → reloadCaddy(ctx)
+ caddy.go · caddy.go
+════════════════════════════════════════════════════════════════════════════
+
+  ── SetCaddyRoute (called by install) ─────────────────────────────────────
+   0  requireCaddy()                    does podme-caddy.container exist?   ✖
+   0b ensureCaddyRunning()              active? else `systemctl --user start` ✖
+      ⓘ an install never succeeds against a dead proxy
+   0c CaddyBind() → config.json "Bind" (default 127.0.0.1)                  ✖
+   1  caddySite(app, domain, port, bind)      caddy.go
+      ├─ http://<app>.<domain>:1212 {
+      │    bind <Bind>                  ← the ONLY source of exposure control
+      │    encode zstd gzip
+      │    header { -Server  -X-Powered-By  -Alt-Svc }
+      │    reverse_proxy 127.0.0.1:<port> {
+      │        header_up Host {host}
+      │        header_up X-Real-IP       127.0.0.1
+      │        header_up X-Forwarded-For 127.0.0.1
+      │        header_up X-Forwarded-Host {host}
+      │        header_up -Forwarded
+      │    } }
+      └─ Host is preserved (apps derive URLs); loopback IP headers replace
+         the client chain so a client cannot spoof them
+   2  path = ~/.config/podme/caddy/conf.d/<app>.caddy
+   3  previous = read(path)             ← READ FIRST FOR ROLLBACK
+      ├─ ◆ ok      → keep it
+      ├─ ◆ missing → new site (nothing to restore)
+      └─ ◆ other   → ✖ "refusing to overwrite it"
+                      ⓘ If an unreadable site were overwritten, rollback would
+                        have no copy to write back.
+   4  $ write <path> (0600)                                            ✖
+
+  ── reloadCaddy ───────────────────────────────────────────────────────────
+   5  $ systemctl --user is-active podme-caddy.service           (30 s)
+      ├─ ◆ error OR not "active"
+      │     └─ ⚠ "configuration will apply on next start" → nil (NO-OP)
+      └─ "active"
+   6  caddyContainerID()                caddy.go
+      └─ $ podman ps --quiet --filter \
+             label=PODMAN_SYSTEMD_UNIT=podme-caddy.service        (30 s)   ✖
+         └─ ◆ empty → ✖ "no running container"
+   7  $ podman exec <id> caddy reload \
+             --config /etc/caddy/Caddyfile --force                (1 min)    ✖
+      └─ ✔ ⚠ "podme caddy reloaded"
+
+  ── ROLLBACK ──────────────────────────────────────────────────────────────
+   8  ◆ step 7 failed (caddy rejected the config)
+      ├─ site NEW      → $ rm <path>        → if it fails, slog.Error
+      ├─ site EXISTING → $ write <path> <previous> → if it fails, slog.Error
+      ├─ $ reloadCaddy() again              → if it fails, slog.Error
+      └─ ✖ "caddy rejected the configuration for <app>"
+   9  ✔ ⚠ "caddy route registered" host=<hostOf(content)>
+
+  ⓘ A bad app config cannot take down the other routes: the previous content
+    is written back, then the proxy is reloaded with the old config.
+```
+
+---
+
+### S3. `store`
+
+```
+════════════════════════════════════════════════════════════════════════════
+ RefreshStore(ctx)   repo.go
+════════════════════════════════════════════════════════════════════════════
+
+   ~/.cache/podme/
+   ├── PodmeOfficialRepository/            ← live store
+   └── PodmeOfficialRepository.tmp-XXXX/   ← a private working area per run
+
+   clone, without the lock
+   ┌────────────────────────┐  git clone fails    ┌───────────────────────────────┐
+   │ .tmp-XXXX (empty)      │ ──────────────────► │ rm -rf .tmp-XXXX ; ✖ error    │
+   └────────────────────────┘                     │ live store NOT corrupt        │
+                                                └───────────────────────────────┘
+   ┌────────────────────────┐  git clone succeeds ┌───────────────────────────────┐
+   │ .tmp-XXXX (clone)      │ ──────────────────► │ rm -rf .tmp-XXXX/.git         │
+   └────────────────────────┘                     └───────────────────────────────┘
+
+   lock
+   ┌────────────────────────┐  swapStore          ┌───────────────────────────────┐
+   │ .tmp-XXXX (clone)      │ ──────────────────► │ live → .old                   │
+   └────────────────────────┘                     │ .tmp-XXXX → live (two renames)│
+                                                │ rm -rf .old                   │
+                                                │ ✖ second rename → .old back   │
+                                                └───────────────────────────────┘
+   unlock
+
+  ℹ Because of `--depth 1 --single-branch` the repo is cloned without .git,
+    and .git is deleted afterwards; a full git repository is never written to
+    the cache.
+  ℹ If cloning fails, the clone OUTPUT is appended to the error message; the
+    real explanation is usually there (bad ref, no network, no credentials).
+```
+
+---
+
+### S4. `backup-pipeline` — data flow and protection gates
+
+```
+════════════════════════════════════════════════════════════════════════════
+ backup export / backup import   backup.go · backup.go
+════════════════════════════════════════════════════════════════════════════
+
+  EXPORT
+  ──────
+   podman volume export ──► <tmp>/podme-<app>-data.tar ──┐
+   podman volume export ──► <tmp>/podme-<app>-conf.tar ──┤  (each volume)
+   podman volume export ──► <tmp>/podme-caddy-data.tar ──┤
+   config.json + apps/*.json + installed list ──► <tmp>/config.tar (first, 0600)
+                                                             ▼
+                                          tar.NewWriter  →  tar stream
+                                                             ▼
+                                   $ zstd --compress -10 -  → stdout
+                                                             ▼
+                     pre-created .podme-backup-XXXXXXXX.tmp (mode 0600)
+                     chmod 0600 + fsync → $ rename <tmp> <dest>  ← ATOMIC
+   ⓘ The temp file is 0600 from creation, so secrets never sit in a
+     world-readable path and a crash leaves at most a private temp file.
+
+  IMPORT
+  ──────
+   <file> ──► $ zstd --decompress -c - ──► tar.NewReader ──► per entry
+                                                                    │
+   ┌────────────────────────────────────────────────────────────────┤
+   │ PROTECTION GATES (per entry, in order)                      │
+   │                                                                ▼
+   │  1. Typeflag != TypeReg               → SKIP                 │
+   │  2. Size > 100 GiB                    → ✖ fail               │
+   │  3. filepath.Base(name) != name       → ✖ path traversal     │
+   │  4. name == "config.tar"              → restore settings     │
+   │  5. no ".tar" suffix                  → SKIP                 │
+   │  6. not ^podme-[a-zA-Z0-9_-]+$        → ✖ invalid volume     │
+   └────────────────────────────────────────────────────────────────┘
+                                                             ▼
+                          $ podman volume import <volume> -   ← entry stream
+                          (first $ podman volume inspect/create)
+                                                             ▼
+                                                            ⚠ restored
+
+  ℹ The volume name in the archive DETERMINES the restore target; an
+    attacker-controlled archive can only write to safe names matching the
+    `podme-` prefix.
+  ⚠ fail() kills the zstd process and prevents a leaked waiting process.
+```
+
+---
+
+### S5. `units` — unit identity invariant
+
+```
+════════════════════════════════════════════════════════════════════════════
+ appQuadlets() · appUnits() · AppStatus()
+ quadlet.go · quadlet.go · store.go
+════════════════════════════════════════════════════════════════════════════
+
+  WHY THE RECORD FILE EXISTS
+  ──────────────────────────
+   The unit name CANNOT be derived from the app name. podlet builds the unit
+   from the compose project+service name; if the compose sets `container_name`,
+   it falls back to THAT:
+
+     store: rustdesk/
+     podlet output:  hbbs.container   hbbr.container
+     systemd unit:   hbbs.service     hbbr.service
+
+   → ~/.cache/podme/rustdesk/quadlets  =  "hbbs.container\nhbbr.container"
+     without this record, uninstall cannot find these units, and status/stop
+     cannot see the app's own units.
+
+  SOURCE PRIORITY
+  ───────────────
+   appQuadlets(app)
+     ├─ 1) if the <cacheDir>/quadlets record exists → ONLY this
+     └─ 2) otherwise (older installs) glob:
+            systemdDir/<app>*.container  +  stat(systemdDir/<app>.pod)
+            → finds only units named after the app
+
+  POD vs CONTAINER
+  ────────────────
+   <app>.pod found          → appUnits() = [ "<app>-pod.service" ]
+                              (container units are not listed either: systemd
+                               manages the pod as one unit)
+   only .container          → appUnits() = [ "hbbs.service", "hbbr.service", … ]
+
+  COMBINED-STATE RULE (status)
+  ─────────────────────────────
+     for i, unit := range units
+         if i == 0 || state.ActiveState == "active"
+             status = state
+
+     i=0              → status = unit[0]
+     state=active     → overrides whatever was stored
+     state≠active     → does not change the result
+
+     ⓘ An app with multiple units appears active if ANY unit is active.
+       A partially running app reports "active".
+
+  WHY THIS INVARIANT MATTERS
+  ──────────────────────────
+   • `podme-caddy.container` is also a .container unit. The app list is
+     derived from per-app records, not from every .container file in the
+     systemd directory — that is why the proxy is not reported as an app
+     (AGENTS.md).
+   • uninstall reads the record BEFORE deleting the cache (store.go vs :262).
+   • InstalledAppNames merges two sources: <app>.pod + the quadlets record
+     (repo.go, repo.go).
+   • appQuadlets/appUnits build paths from the app name, so GetCacheDir and
+     caddySitePath validate it first (`validateAppName`); a name like
+     `../../.ssh` fails before any path is touched.
+```
+
+---
+
+### S6. `layout` — disk layout and protection boundaries
+
+```
+════════════════════════════════════════════════════════════════════════════
+ ~/.config/podme/                        configRoot()      paths.go
+ ~/.cache/podme/                         os.UserCacheDir() paths.go
+ ~/.config/containers/systemd/           GetSystemdDir()   paths.go
+════════════════════════════════════════════════════════════════════════════
+
+  ~/.config/podme/
+  ├── config.json                        { "Domain": "example.com" }   0600
+  ├── .lock                              flock for mutating commands   0600
+  └── caddy/
+      ├── Caddyfile                      http_port/https_port pinned  0600
+      ├── podman-compose.yml             podme-caddy definition       0600
+      └── conf.d/
+          └── <app>.caddy                ← generated by podmecli, do not edit by hand
+
+  ~/.cache/podme/
+  ├── PodmeOfficialRepository/           ← store (git clone, no .git)
+  │   └── <app>/
+  │       ├── podman-compose.yml         source compose (templated)
+  │       └── podme-app.json             meta + Env values/tokens for ${VAR}
+  └── <app>/                             ← installed app state
+      ├── podman-compose.yml             RENDERED compose (start reads from here)
+      ├── podme-app.json                 copy of store (⚠ the copy can fail)
+      └── quadlets                       ← the ONLY record of unit names
+
+  ~/.config/containers/systemd/
+  ├── <app>.pod                         apps installed as pods
+  ├── <service>.container               non-pod apps + podme-caddy.container
+  └── podme-caddy.container             reverse proxy (NOT an app)
+
+  podman volume ls
+  └── podme-<app>-<short-name>          purge and backup work with this prefix
+  └── podme-caddy-data                  caddy's own state (deleted!)
+  └── podme-caddy-config
+
+  ── SECURITY BOUNDARIES ───────────────────────────────────────────────────
+   • port validation       : >= 1024, <= 65535, != 1212            caddy.go
+   • DNS label validation  : app name + domain labels              caddy.go
+   • proxy isolation       : bind 127.0.0.1 (in every site block)  caddy.go
+   • header spoofing       : XFF / X-Real-IP are REPLACED, not appended
+   • import protection     : no path traversal, size < 100 GiB,
+                             volume name ^podme-[a-zA-Z0-9_-]+$     backup.go
+   • file permissions      : directory 0750, file 0600             paths.go
+   · conf.d/ files belong to podmecli; if edited by hand, the bind directive
+     can be lost and the proxy can be exposed on the public interface.
+```
+
+---
+
+## Known pitfalls
+
+Issues found while reading the code that are visible in these flows but are
+currently **not fixed**. None of them changes the behavior shown in these
+diagrams.
+
+#### 1. `apps installed` printed empty names when the store was missing  →  FIXED
+
+~~When the store directory was deleted, `InstalledApps` printed empty lines.~~
+
+`ListApps` and `InstalledApps` now use the same `appsWithMeta` path; the
+fallback to the app name when `meta.Name` is empty is shared (`apps.go`).
+
+#### 2. No rollback on `install` errors  →  FIXED
+
+~~`InstallApp` (store.go) produced several side effects: it wrote the cache
+compose, copied unit files into the systemd directory, wrote the `quadlets`
+record, and added the caddy route. If caddy rejected the route or a later step
+failed, the earlier steps were not rolled back — the app was left
+half-installed (`quadlets` record + unit files in place, no route).~~
+
+A failed `install` now cleans up after itself: a route the run created is
+removed again, the copied unit files are deleted (deferred cleanup,
+store.go), and the `quadlets` record is only written after
+`daemon-reload` succeeded (store.go), so `InstalledAppNames` never reports
+a half-installed app. Only the rendered cache compose stays behind, which
+`uninstall` removes.
+
+#### 3. `uninstall --all` / `purge` also delete caddy state
+
+Because `volumePrefix = "podme-"` (paths.go), `podme-caddy-data` and
+`podme-caddy-config` fall under both `uninstall --all` (store.go, prefix
+`podme-<app>-` → does not match `podme-caddy`, **this path is safe**) and
+`purge` (podman.go, broad `podme-` prefix → **this path deletes caddy
+too**). After `purge`, `podme-caddy.container` and the routes stay in place, but
+the proxy has lost its own state; `podmecli setup` must be run again.
+
+#### 4. `setup` did not validate the domain  →  FIXED
+
+~~An invalid domain was written to the config, and the error only appeared at
+`install`.~~
+
+`SaveDomain` now calls `validateDomain` **first** (config.go), so an invalid
+domain cannot be written via `setup --domain` or `config set-domain` either.
+Also, `SaveDomain` reads the existing config with `loadConfig` and changes only
+the `Domain` field, so fields added later are not deleted.
+
+`dnsLabelPattern` was split out: an underscore is not accepted in a domain
+label (no TLS certificate can be issued for such a host), but app names keep
+the older, looser rule (`hostLabelPattern`) — behavior for store directory
+names is unchanged.
+
+#### 5. `start` can return success while the app is not running
+
+If `ActiveState == "active"`, `StartApp` (store.go) returns success without
+calling `systemctl start` at all. An app whose unit looks "active" but whose
+containers have died is therefore skipped silently.
+
+---
+
+## Appendix: command → source quick reference
+
+| Command | `cmd` | `internal/store` |
+| --- | --- | --- |
+| `version` | commands.go | apps.go (VersionInfo) |
+| `config show-domain` | commands.go | config.go (Domain) |
+| `config set-domain` | commands.go | config.go (SaveDomain → validateDomain) |
+| `config set-env` | commands.go | envfields.go (UpdateAppEnv) |
+| `config set-tls` | commands.go (setTLSCmd) | tls.go (SaveTLS) |
+| `config set-email` | commands.go (setEmailCmd) | tls.go (SaveEmail) |
+| `config set-acme-staging` | commands.go (setACMEStagingCmd) | tls.go (SaveACMEStaging) |
+| `tls ca` | commands.go (tlsCACmd) | tls.go (RootCA) |
+| `apps` | commands.go | apps.go (ListApps) |
+| `apps installed` | commands.go | apps.go (InstalledApps), repo.go |
+| `update` | commands.go | repo.go (RefreshStore), repo.go (CheckAppUpdates) |
+| `setup` | commands.go | caddy.go (InstallCaddy) |
+| `install` | commands.go | store.go (InstallApp) |
+| `uninstall` / `remove` | commands.go | store.go (UninstallApp) |
+| `start` | commands.go | store.go (StartApp) |
+| `stop` | commands.go | store.go (StopApp) |
+| `status` | commands.go | store.go (AppStatus), config.go (AppURL) |
+| `purge` | commands.go | podman.go (PurgeVolumes) |
+| `backup export` | commands.go | backup.go (BackupExport) |
+| `backup import` | commands.go (backup) | backup.go (BackupImport) |
+| `serve` | commands.go (serve) | internal/web (Serve, API, embedded UI) |
+
+---
+
+## Appendix: architecture decisions
+
+### Error model
+
+There are two error types, and both are carried as values, not text:
+
+- `store.CmdError` (`exec.go`) — a failed run of an external command.
+  The `Args`, `Output`, `Timeout`, and `Err` fields are separate.
+  `Unwrap()` returns `context.DeadlineExceeded` on timeout, so the caller can
+  distinguish a timeout with `errors.Is`.
+  `Error()` output is **exactly the same** as the old formats
+  (`"<cmd>: <err>"`, `"<cmd>: <err> | <out>"`, `"<cmd>: timed out (<d>)"`).
+- `store.AppError` (`store.go`) — a failure belonging to a single app.
+  `Error()` = `"<app>: <err>"`. `appErr()` makes this wrapping **idempotent**:
+  if the error is already an `AppError`, it is not wrapped again.
+
+The five lifecycle entry points (`InstallApp`, `UninstallApp`, `StartApp`,
+`StopApp`, `AppStatus`) wrap with `appErr`; the `cmd` layer **never touches**
+the error text. This completely removes the earlier
+`strings.Contains(err.Error(), app)` attempt and the resulting double
+`"getting status of <app>: "` prefix.
+
+`httpErrorHandler` (`server.go`) turns them into status codes, most specific
+kind first: an `echo.HTTPError` keeps its code; `ErrNotInstalled` is 404;
+`ErrCaddySetupRequired` is 409; a `CmdError`, also inside an `AppError`, is
+502 with only `CmdError.Brief()` (program, subcommand, reason) in the body,
+because the full output carries host paths; any other `AppError` is 400; a
+cancelled context is 408; everything else is 500. `CmdError` redacts known
+secret values from stored arguments, output, CLI errors, and logs.
+
+### Configuration write boundary
+
+`config.go` exposes only functions: `SaveDomain`, `ResolveDomain`,
+`RequireDomain`, `Domain`, `AppURL`. Raw `loadConfig`/`saveConfig` are **not
+exported**; so no caller can write the whole config file by hand, and pre-write
+validation cannot be skipped.
+
+Every config write goes through `updateConfig` (config.go), which holds the
+store lock for its whole load-modify-save and writes via temp+rename, so the
+CLI and a served web UI never interleave, and a crash cannot truncate
+`config.json`. `SetPassword` (auth.go) writes `auth.json` the same way.
+
+### Validation
+
+`validateDomain` (`caddy.go`) is called from two places: when the domain is
+**written** (`SaveDomain`) and when an app is **published**
+(`validateSiteHost`). An invalid domain can no longer be written to the config
+at all. App names use `hostLabelPattern` (underscore allowed, directory name)
+and domains use `dnsLabelPattern` (underscore forbidden, cannot get a
+certificate); these are separate rules.
+
+App names are also validated in `GetCacheDir` and `caddySitePath`
+(`validateAppName`), so every command that builds a path from an app name
+rejects traversal such as `../../.ssh`.
+
+---
+
+### 17. `install.sh` (AlmaLinux 10 host installer)
+
+```
+════════════════════════════════════════════════════════════════════════════
+ bash install.sh [--domain example.com] [--timezone Europe/Istanbul]
+ source: install.sh → Podme release + latest podlet
+════════════════════════════════════════════════════════════════════════════
+
+  1  guards: not root · ID=almalinux · VERSION_ID major 10 · uname -m x86_64
+  2  dnf install podman git zstd unzip curl firewalld tar xz
+  3  pin: resolve the latest tag, download install.sh from that tag (raw URL),
+     then re-exec it with PODME_INSTALLER_TAG. The tagged run skips the
+     re-exec and installs that tag, not "latest".
+  4  podlet: GitHub "latest" → tar.xz + .sha256 → writable PATH dir, else /usr/local/bin
+  5  podmecli: release <tag> → releases/download/<tag>/...zip → ~/.local/bin
+     ├─ require .zip.sha256, download it, validate filename + 64-hex digest
+     └─ mismatch / missing / download error → die before installing
+  6  ensure_ui_password: podmecli config set-password
+     ├─ already set → unchanged
+     └─ unset → prompt /dev/tty without echo (confirm ≥8 chars), write auth.json
+        no TTY → die before installing the web UI service (no open setup)
+  7  loginctl enable-linger $USER (only when missing)
+  8  podmecli config set-bind 0.0.0.0
+  9  timezone: --timezone, else prompt on a TTY (host zone when empty)
+ 10  podmecli setup --domain <domain> --timezone <zone> --tls <internal|acme>
+     │                                   saves the zone, installs + starts podme-caddy
+     └─ --acme-staging → global acme_ca
+ 11  podmecli update                      clone the app store (needs the zone)
+ 12  firewalld: open 1212/1213 · forward 80→1212, 443→1213 · direct rules
+     allow lo and DROP incoming TCP 3306,5432,27017,6379,6380,7700 · reload
+     (legacy shared ports only; shared services publish no host ports)
+ 13  wait for podme-caddy.service
+ 14  write ~/.config/systemd/user/podmecli-serve.service → enable + restart
+ 15  wait for 127.0.0.1:8090/api/health, then print the summary
+
+  ℹ Re-running installs the latest tagged release and re-applies setup. podlet
+    is skipped when the installed version matches the latest GitHub release.
+  ℹ GitHub API lookups capture curl output and HTTP status; 401/403/404 or
+    network failures warn with the reason and leave the tag empty, so the
+    Podme release falls back to the latest release URL and pin_installer keeps
+    this copy instead of aborting.
+  ℹ ~/.local/bin keeps the binary user-writable so 'podmecli upgrade' needs no
+    sudo; a stale /usr/local/bin/podmecli is removed.
+  ℹ Caddy publishes the web UI at the bare domain (serve stays on loopback).
+  ℹ setup runs before update because update refuses to refresh the store until
+    the timezone is stored.
+  ℹ The web UI password is set before podmecli-serve starts, so the installer
+    never exposes an unauthenticated first-run setup endpoint.
+  ℹ --tls defaults to internal: Caddy signs with its local CA, so clients need
+    'podmecli tls ca' trusted. acme needs public DNS and reachable 80/443.
+  ℹ Binding 0.0.0.0 is required for DNAT to the host IP; :1212 stays reachable.
+```
+
+---
+
+### 18. `upgrade [--check]`
+
+```
+════════════════════════════════════════════════════════════════════════════
+ podmecli upgrade [--check]
+ source: cmd/ → store.UpdateAvailable / store.InstallRelease
+════════════════════════════════════════════════════════════════════════════
+
+  1  GET https://api.github.com/repos/MamunAlshawa/Podme/releases/latest
+     ├─ ✖ network / non-200        → error
+     └─ tag_name + assets podme-linux-amd64.zip and .sha256
+  2  semver(current stamped Version) >= release → "is the latest release"
+  3  --check → print "current -> latest" and stop
+  4  download asset → temp zip → require .sha256, validate filename + 64-hex
+     digest, verify sha256
+     └─ missing checksum asset / download error / mismatch → fail closed
+  5  read the 'podmecli' entry → write .podmecli-update-* next to
+     os.Executable(), chmod 0755
+  6  copy executable to <exe>.old, then rename next over <exe>
+     ├─ ✖ directory not writable   → "reinstall with install.sh"
+     └─ running process keeps the old inode until restarted
+
+  ℹ GitHub's "latest" endpoint ignores prereleases, so a release must be
+    published as a normal release even when its tag ends in -alpha.
+  ℹ The web UI calls the same store functions via /api/podme/check and
+    /api/podme/update; after an update it asks for a serve restart.
+```
+
+---
+
+### 19. `report [--lines N] [--out FILE]`
+
+```
+════════════════════════════════════════════════════════════════════════════
+ podmecli report [--lines N] [--out FILE]
+ source: cmd/report.go → internal/logging.Tail · internal/store diagnostics
+════════════════════════════════════════════════════════════════════════════
+
+  1  Persistent JSON log at ~/.cache/podme/logs/podme.log (PODME_LOG_FILE
+     overrides), written by every command and by serve (5 MiB rotation ×3,
+     mode 0600, debug always; console level follows logLevelName/-v)
+  2  collect version, Go/OS/arch, config summary (domain, timezone, TLS,
+     scheme, bind, password configured), installed app names
+  3  read last --lines lines (default 200, capped 2000; 0 disables; tail read
+     bounded to 2 MiB) from the persistent log
+  4  redact saved auth secret and secret-like app env values from the whole
+     report (DATABASE_URL, PASSWORD/SECRET/TOKEN/KEY/CREDENTIAL, __ keys)
+  5  no --out → print report to stdout
+     --out FILE → write mode 0600 and print the destination path
+  ✔ report includes a review-before-sharing reminder
+```
+
+---
+
+### 20. Problem reporting and issue template
+
+```
+.github/ISSUE_TEMPLATE/bug_report.yml   GitHub issue form
+docs: usage.mdx "Report a problem"       steps, report command, log commands
+  - ask for steps, expected/actual, version, host, diagnostic report, logs
+  - warn not to attach passwords, auth.json, secure.txt, backups or configs
+  - checklist: reviewed secrets/private data, searched existing issues
+```
+
+---
+
+### 21. Release workflow (GitHub Actions)
+
+```
+════════════════════════════════════════════════════════════════════════════
+ git push origin v<VERSION>
+ source: .github/workflows/release.yml
+════════════════════════════════════════════════════════════════════════════
+
+  1  push tag v* → no workflow on main/PR commits
+  2  checkout tag with read-only token; require v<VERSION> == justfile VERSION
+  3  Go 1.27 / Bun 1.5.0 / just 1.60.0; gofmt, go vet, install.sh syntax check
+  4  just package → static zip + sha256; verify checksum and binary version
+  5  upload release-assets artifact → separate contents:write publish job
+  6  create draft GitHub release (normal release, never prerelease),
+     upload zip + sha256, verify remote checksum, publish release
+  7  existing published release: verify checksum only; never clobber assets
+
+  ℹ Missing draft assets are uploaded on re-run; partial/tampered published
+    assets fail instead of being overwritten.
+```
+

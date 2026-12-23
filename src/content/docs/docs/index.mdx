@@ -1,0 +1,48 @@
+---
+title: Overview
+description: Overview of Podme, its features and requirements.
+---
+
+:::caution
+**Alpha.** Breaking changes and data loss are possible; back up your data.
+You are responsible for how you run, expose, and secure it. No warranty, no
+liability.
+:::
+
+A standalone CLI for managing local containerized applications using a
+git-backed app store. Apps are installed as user systemd units generated from
+podman quadlet files, configured with a shared domain. A small web UI ships
+inside the same binary and talks to an internal JSON API on loopback.
+
+
+## Features
+
+- **First-time setup** (`setup`): installs the Caddy reverse proxy as a
+  podman quadlet systemd unit and saves the default domain
+- **Install / uninstall apps** from the store as podman quadlet systemd units
+  (`install`, `uninstall`/`remove`, `--all` removes app volumes)
+- **Domain routing**: every app is published at `<app>.<domain>` through Caddy
+- **HTTPS**: Let's Encrypt for public servers (`--tls acme`) or a local CA for
+  home servers (`--tls internal`, the default)
+- **Lifecycle control** (`start`, `stop`, `status`)
+- **Store & updates**: re-clone the app store and compare installed versions
+  (`update`); replace podmecli itself from the latest GitHub release
+  (`upgrade`)
+- **Volume management**: remove every Podme volume (`purge`)
+- **Backup / restore**: all Podme volumes plus the saved app settings in one
+  zstd archive (`backup export`, `backup import`)
+- **Configuration**: default install domain (`config set-domain`,
+  `config show-domain`), timezone for installed apps (`config set-timezone`,
+  `config show-timezone`)
+- **Web UI** (`serve`): the same operations in a browser, served from the binary
+  on loopback, including a live Resources widget with host CPU, memory, disk
+  and network usage
+
+## Requirements
+
+- AlmaLinux 10 x86_64 for the install script (the binary itself is static)
+- Go 1.27.0+ to build from source
+- `podman`, `systemctl --user`
+- [`podlet`](https://github.com/containers/podlet) on `PATH`
+- `zstd` (for backup export/import)
+- [Bun](https://bun.sh) only to build the web UI from source

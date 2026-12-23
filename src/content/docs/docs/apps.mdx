@@ -1,0 +1,217 @@
+---
+title: Apps and reverse proxy
+description: Installing apps, reverse proxy, networking and ports.
+---
+
+## Apps
+
+`podmecli install` reads an app's compose file and `Env` metadata from the
+store, substitutes its `${VAR}` values and the domain, pulls its images,
+converts it into quadlet units with `podlet`, and records which units it
+generated in `~/.cache/podme/<app>/quadlets`. `status`, `start`, `stop` and
+`uninstall` then act on exactly those units. Images are pulled at install time,
+so `start` needs no registry and works offline.
+
+An app's `${VAR}` placeholders are resolved from the `Env` map in
+`podme-app.json`; `${DOMAIN}` comes from the configured domain. Generated
+`Env` includes `PUID`/`PGID`/`TZ` defaults and the app env tokens, and a missing
+key fails the install. The store has no `.env` files.
+
+An install starts the app automatically. Host folder slots declared by an app
+are created under `~/Podme/<app>/<folder>` when no path is given, so
+`podmecli install jellyfin` works without flags; `--mount /home/you/folder` or
+`--mount /path:/target[:ro]` overrides a slot, and `--clear-mounts` removes the
+saved paths. The choice is saved in `~/.config/podme/apps/<app>.json` and reused
+on reinstall. Bind mounts are relabelled with `:z` for SELinux hosts; host
+folders are outside Podme backups and never deleted by `uninstall --all`.
+Generated pods and containers pin SELinux to level `s0`, and `start`/install
+relabels an app's existing named volumes to `s0` once, so files stay readable
+after restarts on enforcing hosts.
+
+Env values can be generated (`@generate:base64-32`, `@generate:hex32`,
+`@generate:hex64`, `@generate:hex128`, `@generate:password`,
+`@generate:base32`, `@generate:base64-raw-32`), filled from `@domain` / `@url`
+(or `@url/<path>`), or wired to a shared service
+(`@stack:<service>.*`). The supported shared services are `mariadb`, `postgres`,
+`mongo`, `redis`, `valkey` and `meilisearch`. There is exactly one shared
+service app per engine or service per host: the first app that needs it installs
+it, and every database app gets its own database, user and generated password
+inside that one service. Meilisearch keeps one generated master key on its
+service config and shares it with dependent apps. Apps never install a database
+or search container of their own; a store app that declares a shared service
+image (MariaDB/MySQL, PostgreSQL, MongoDB, Redis, Valkey or Meilisearch) or its
+data volume is rejected by `store gen`. The credentials are saved with the
+generated secrets in the app config file and shown in the web UI's credentials
+dialog.
+
+Optional environment settings are declared by the manifest's `envFields` and
+exposed in the install dialog and the installed app's Options dialog as plain
+text inputs. `--env KEY=value` overrides optional settings at install time;
+`podmecli config set-env <app> --env KEY=value` updates an installed app without
+pulling images again. An empty value resets the optional setting to its default.
+Generated, derived, stack, required and internal values are managed
+automatically and are not user-editable. `@domain` and `@url` follow the
+configured domain and scheme at every install, so changing either later reaches
+the app the next time it is installed.
+
+There is no MySQL service. Every app that needs MySQL/MySQL protocol uses the
+shared MariaDB service.
+
+Some first-run wizards are completed inside the container after start:
+Nextcloud runs `occ maintenance:install` and sets its trusted domain/URL;
+ProjectSend writes its config file and runs its installer queries; Mastodon
+patches the bundled nginx proxy header so Rails sees HTTPS behind Caddy. Apps
+whose external database is optional keep SQLite as the default and are not
+wired to a shared service.
+
+Removing an app with `uninstall --all` only removes that app's own volumes;
+the shared service volumes and other apps' databases are left untouched.
+
+The official store is generated from `upstreams/catalog.yaml`. Most entries pin
+a linuxserver.io image tag; official upstream apps can declare an explicit
+registry-qualified image and pinned tag. `podmecli store gen` renders the compose
+file and `podme-app.json` (including its `Env` and `EnvFields` maps). Edit the
+manifest, not the generated files. Follow the official upstream compose file by
+default: include every service it runs by default (for example Linkwarden's
+shared Meilisearch), and keep internal helper containers hidden under the main
+app rather than exposing them as separate apps.
+
+The record is necessary because unit names cannot be derived from the app name.
+`podlet` names a unit after the compose project and service, but falls back to a
+service's `container_name` when the compose file sets one, so `rustdesk` becomes
+`hbbs.container` and `hbbr.container`. The record is also what keeps
+`uninstall` from leaving those units behind, and what keeps the reverse proxy —
+whose unit is a `.container` file too — from being reported as an installed app.
+
+Most apps are installed as a pod: one `<app>.pod` unit that systemd starts and
+stops as a unit, with the pod's containers attached to it. An app whose compose
+file joins the host network cannot live in a pod, because podman does not allow
+host networking inside one, so it is installed as plain containers with one
+service per container. `jellyfin` and `rustdesk` are the two in the store that
+work this way. Such an app is reachable at its declared port because the proxy
+shares the host network namespace, but note that it is also bound on the host's
+public interfaces, which is how those two apps are meant to work.
+
+To add an app to the store, see [Adding apps](../adding-apps/).
+
+## Reverse proxy
+
+`podmecli setup` writes a compose file and a Caddyfile to
+`~/.config/podme/caddy/`, converts the compose into the `podme-caddy.service`
+quadlet unit, enables it, and starts it. Caddy then routes every request by
+`Host` header, so `nextcloud` on the domain `example.com` is served at
+`nextcloud.example.com`.
+
+```txt
+# ~/.config/podme/caddy/Caddyfile
+{
+	http_port 1212
+	https_port 1213
+	admin unix//run/caddy/admin.sock
+}
+
+:1212 {
+	bind 127.0.0.1
+	respond "no route for this host" 404
+}
+
+import /etc/caddy/conf.d/*.caddy
+```
+
+The bind address comes from `"Bind"` in `~/.config/podme/config.json`
+(`podmecli config set-bind`). It defaults to `127.0.0.1`, which keeps the proxy
+private and expects your own front proxy. Set it to `0.0.0.0` to let requests
+from the network reach caddy directly, then rerun `podmecli setup`.
+
+Each app and the UI get their own site file, served over https on 1213 while
+1212 redirects to it. `"TLS"` (`config set-tls`) picks how Caddy signs: Caddy's
+local CA (`internal`, default) or Let's Encrypt (`acme`). `"Scheme"` only
+overrides the scheme printed in app URLs.
+
+`podmecli install <app>` writes `~/.config/podme/caddy/conf.d/<app>.caddy` and
+reloads Caddy; `podmecli uninstall <app>` removes it. If Caddy rejects a new
+configuration, the previous one is restored so one bad app cannot take the
+other routes down. An install starts the proxy when it is not running instead of
+silently succeeding.
+
+### Networking
+
+The proxy container shares the host network namespace. That is deliberate: apps
+publish their port on `127.0.0.1` or `0.0.0.0` on the host, and neither the
+proxy's own loopback nor the rootless networking gateway can see them, so the
+proxy would answer `502` for every app. Sharing the namespace lets it dial
+`127.0.0.1:<port>` uniformly. Two consequences:
+
+- The proxy is a plain quadlet container, not a pod, because podman does not
+  allow host networking inside a pod.
+- Loopback-only exposure is enforced by a `bind` directive rather than by a
+  published port: one in the catch-all above, and one in every site block
+  `podmecli` generates, both from the configured `Bind` address. That is the
+  only thing keeping the proxy off the public interface. It cannot be enforced
+  centrally, because Caddy builds one server per distinct set of bind addresses
+  — a site requesting TLS without its own `bind` gets a separate wildcard
+  listener. The `conf.d` files are therefore podmecli-managed and labelled as
+  generated; do not edit them by hand.
+- Quadlet units are generated, so `systemctl enable` refuses them. `podlet`
+  writes `[Install] WantedBy=default.target` into every generated unit and the
+  Quadlet generator applies it itself, which is what makes the proxy and the
+  installed apps start again after a reboot. `Linger=no` still means user units
+  do not start before a login; `setup` warns and prints the `loginctl
+  enable-linger` command when that is the case.
+
+### Ports
+
+Podme never binds a privileged port.
+
+- The proxy listens on the configured bind address, `127.0.0.1` by default, at
+  port 1212. `http_port` and `https_port` are pinned to unprivileged values in
+  the Caddyfile, so Caddy cannot fall back to 80 or 443 even if a site file asks
+  it to. Which sites use the HTTPS port depends on `config set-tls`.
+- Each app declares the host port it publishes for its web interface in its
+  store `podme-app.json`. `install` rejects a privileged port (below 1024), a
+  port above 65535, and the reserved 1212, 1213 and 8090. The declared port is
+  what the proxy routes to, and PodmeCli warns when the app's compose file
+  publishes a different set of ports.
+- An app with a web interface publishes that port on `127.0.0.1` only, so the
+  proxy is the only way in and the port never answers on the network. Client
+  apps therefore use `https://<app>.<domain>`. The shared service apps
+  (`mariadb`, `postgres`, `mongo`, `redis`, `valkey`, `meilisearch`) publish no
+  host ports: each service pod and every app that declares it in `Requires`
+  join the dedicated `podme` Podman network (`podme.network`) and reach it by
+  DNS alias (`mariadb:3306`, `postgres:5432`, `mongo:27017`, `redis:6379`,
+  `valkey:6379`, `meilisearch:7700`). Apps without shared-service dependencies
+  stay on their own default network. `install.sh` still drops the legacy shared
+  service ports with firewalld as defense in depth for older installs.
+- App names and domains are validated as DNS labels before they are written into
+  a Caddyfile.
+
+Opening a privileged port is deliberately left to you: the installer forwards
+80 and 443 to 1212 and 1213 with firewalld, and a front proxy or router does the
+same outside the host. Caddy itself terminates TLS on 1213 and redirects 1212
+to it, so no separate terminator is needed.
+
+### Request headers
+
+Apps see every request as if it came from loopback, even when the user is
+reaching them from the public internet. The generated site replaces the client
+IP headers instead of appending to them, so nothing a client sends can spoof
+its way through:
+
+```txt
+reverse_proxy 127.0.0.1:8080 {
+	header_up Host {host}
+	header_up X-Real-IP 127.0.0.1
+	header_up X-Forwarded-For 127.0.0.1
+	header_up X-Forwarded-Host {host}
+	header_up -Forwarded
+}
+```
+
+The public `Host` is kept, so apps that derive their own URLs and build trusted
+domains on first contact keep working; `X-Forwarded-Host` carries the same value
+for apps that read it. Caddy sends `X-Forwarded-Proto` matching the public
+request, so a TLS mode makes apps generate https URLs. Nextcloud may still need
+`overwriteprotocol` set for its own trusted-domain handling.
+
+Responses drop `Server`, `X-Powered-By`, and `Alt-Svc` (there is no HTTP/3 on a
+plain listener), on app routes and on the catch-all 404.

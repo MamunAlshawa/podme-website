@@ -1,0 +1,190 @@
+---
+import '@fontsource-variable/ibm-plex-sans/wght.css';
+import '@fontsource/ibm-plex-sans-arabic/400.css';
+import '@fontsource/ibm-plex-sans-arabic/500.css';
+import '@fontsource/ibm-plex-mono/latin-400.css';
+import '@fontsource/ibm-plex-mono/latin-500.css';
+import '../styles/global.css';
+import type { Dict } from '../i18n/en';
+
+interface Props {
+  d: Dict;
+}
+
+const { d } = Astro.props;
+
+const site = Astro.site ?? new URL('https://mamunalshawa.github.io');
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const withBase = (path: string) => `${base}${path.startsWith('/') ? path : `/${path}`}`;
+const canonical = new URL(withBase(d.path), site).href;
+const repo = 'https://github.com/MamunAlshawa/Podme';
+const store = 'https://github.com/MamunAlshawa/PodmeOfficialRepository';
+const locales = [
+  { code: 'en', path: '/' },
+  { code: 'tr', path: '/tr/' },
+  { code: 'ar', path: '/ar/' },
+];
+const ogLocales: Record<string, string> = { en: 'en_US', tr: 'tr_TR', ar: 'ar_AR' };
+const docsBase = withBase('/docs/');
+const navItems = [
+  { href: '#why', label: d.nav.why },
+  { href: '#goals', label: d.nav.goals },
+  { href: '#features', label: d.nav.features },
+  { href: '#store', label: d.nav.store },
+  { href: '#how', label: d.nav.how },
+  { href: '#podman', label: d.nav.podman },
+  { href: '#status', label: d.nav.status },
+  { href: docsBase, label: d.footer.docs },
+];
+---
+
+<!doctype html>
+<html lang={d.code} dir={d.dir}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{d.meta.title}</title>
+    <meta name="description" content={d.meta.description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href={withBase('/favicon.svg')} type="image/svg+xml" />
+    {
+      locales.map((locale) => (
+        <link rel="alternate" hreflang={locale.code} href={new URL(withBase(locale.path), site).href} />
+      ))
+    }
+    <link rel="alternate" hreflang="x-default" href={new URL(withBase('/'), site).href} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={d.meta.title} />
+    <meta property="og:description" content={d.meta.description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:site_name" content="Podme" />
+    <meta property="og:locale" content={ogLocales[d.code]} />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={d.meta.title} />
+    <meta name="twitter:description" content={d.meta.description} />
+    <meta name="theme-color" content="#121516" />
+    <script is:inline>
+      const stored = localStorage.getItem('theme');
+      const light = matchMedia('(prefers-color-scheme: light)').matches;
+      document.documentElement.dataset.theme = stored || (light ? 'light' : 'dark');
+    </script>
+  </head>
+  <body
+    class="bg-bg font-sans text-ink"
+    data-label-copy={d.labels.copy}
+    data-label-copied={d.labels.copied}
+    data-label-select={d.labels.selectCopy}
+  >
+    <a href="#main" class="sr-only bg-panel px-4 py-2 focus:not-sr-only focus:absolute focus:left-4 focus:top-4">
+      {d.labels.skip}
+    </a>
+
+    <header class="sticky top-0 z-20 border-b border-line bg-bg">
+      <nav class="mx-auto flex h-16 max-w-6xl items-center gap-4 px-6" aria-label={d.labels.mainNav}>
+        <a href={withBase(d.path)} class="font-mono text-sm font-semibold tracking-tight">podme</a>
+        <ul class="ms-auto hidden items-center gap-6 text-sm text-muted lg:flex">
+          {
+            navItems.map((item) => (
+              <li><a class="nav-link hover:text-ink" href={item.href}>{item.label}</a></li>
+            ))
+          }
+          <li><a class="nav-link hover:text-ink" href={repo}>{d.nav.github}</a></li>
+        </ul>
+        <ul
+          class="ms-auto flex items-center gap-3 font-mono text-xs lg:ms-0"
+          aria-label={d.labels.language}
+        >
+          {
+            locales.map((locale) => (
+              <li>
+                <a
+                  href={withBase(locale.path)}
+                  aria-current={locale.code === d.code ? 'page' : undefined}
+                  class:list={[
+                    'hover:text-ink',
+                    locale.code === d.code ? 'font-semibold text-ink' : 'text-muted',
+                  ]}
+                >
+                  {locale.code.toUpperCase()}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+        <button
+          id="theme-toggle"
+          type="button"
+          aria-label={d.labels.theme}
+          class="grid size-9 place-items-center rounded border border-line text-muted hover:text-ink"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.5 6.5 0 0 0 9.8 9.8Z" />
+          </svg>
+        </button>
+      </nav>
+      <div class="border-t border-line lg:hidden">
+        <nav class="mx-auto max-w-6xl overflow-x-auto px-6" aria-label={d.labels.mainNav}>
+          <ul class="flex gap-5 whitespace-nowrap py-2 text-xs text-muted">
+            {
+              navItems.map((item) => (
+                <li><a class="nav-link hover:text-ink" href={item.href}>{item.label}</a></li>
+              ))
+            }
+            <li><a class="nav-link hover:text-ink" href={repo}>{d.nav.github}</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <slot />
+    </main>
+
+    <footer class="border-t border-line">
+      <div class="mx-auto max-w-6xl px-6 py-12">
+        <div class="grid gap-8 sm:grid-cols-[1fr_auto]">
+          <div class="max-w-xl">
+            <p class="font-mono text-sm font-semibold">podme</p>
+            <p class="mt-4 text-sm leading-relaxed text-muted" set:html={d.footer.alphaHtml} />
+          </div>
+          <ul class="grid content-start gap-2 text-sm text-muted sm:text-end">
+            <li><a class="hover:text-ink" href={repo}>{d.footer.source}</a></li>
+            <li><a class="hover:text-ink" href={store}>{d.footer.store}</a></li>
+            <li>
+              <a class="hover:text-ink" href={withBase('/docs/adding-apps/')}>
+                {d.footer.adding}
+              </a>
+            </li>
+            <li>
+              <a class="hover:text-ink" href={docsBase}>{d.footer.docs}</a>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      const body = document.body;
+      const label = (key: string) => body.dataset[key] ?? '';
+
+      document.getElementById('theme-toggle')?.addEventListener('click', () => {
+        const root = document.documentElement;
+        const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        root.dataset.theme = next;
+        localStorage.setItem('theme', next);
+      });
+
+      for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')) {
+        button.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(button.dataset.copy ?? '');
+            button.textContent = label('labelCopied');
+          } catch {
+            button.textContent = label('labelSelect');
+          }
+          setTimeout(() => (button.textContent = label('labelCopy')), 1600);
+        });
+      }
+    </script>
+  </body>
+</html>

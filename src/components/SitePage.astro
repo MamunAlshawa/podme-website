@@ -1,0 +1,300 @@
+---
+import Base from '../layouts/Base.astro';
+import Command from '../components/Command.astro';
+import UnitFile from '../components/UnitFile.astro';
+import type { Dict } from '../i18n/en';
+
+interface Props {
+  d: Dict;
+}
+
+const { d } = Astro.props;
+
+const install =
+  'curl -fsSL https://raw.githubusercontent.com/MamunAlshawa/Podme/main/install.sh | bash -s -- --domain example.com --timezone Europe/Istanbul';
+const storeApp = (name: string) =>
+  `https://github.com/MamunAlshawa/PodmeOfficialRepository/tree/main/${name}`;
+---
+
+<Base d={d}>
+  <section class="border-b border-line">
+    <div class="mx-auto max-w-6xl px-6 pb-24 pt-16 sm:pt-20">
+      <div class="grid gap-14 md:grid-cols-12 md:gap-10">
+        <div class="min-w-0 md:col-span-7">
+          <p class="flex items-center gap-2 font-mono text-xs text-muted">
+            <span class="size-1.5 rounded-full bg-accent"></span> {d.hero.status}
+          </p>
+          <h1 class="mt-6 text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
+            {d.hero.title}
+          </h1>
+          <p class="mt-6 max-w-xl text-lg leading-relaxed text-muted" set:html={d.hero.subHtml} />
+        </div>
+        <div class="min-w-0 self-start md:col-span-5">
+          <UnitFile u={d.unit} />
+        </div>
+      </div>
+      <div class="mt-14 max-w-4xl">
+        <Command command={install} note={d.hero.note} label={d.labels.copy} />
+        <p class="mt-3 font-mono text-xs text-muted">{d.hero.requires}</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="goals" class="border-b border-line">
+    <div class="mx-auto max-w-6xl px-6 py-20">
+      <h2 class="text-2xl font-semibold tracking-tight sm:text-3xl">{d.goals.title}</h2>
+      <p class="mt-3 max-w-2xl leading-relaxed text-muted">{d.goals.lead}</p>
+      <ol class="mt-8 grid gap-px overflow-hidden border border-line bg-line md:grid-cols-2">
+        {
+          d.goals.items.map((item, index) => (
+            <li class="bg-bg p-6">
+              <span class="font-mono text-xs text-accent">{String(index + 1).padStart(2, '0')}</span>
+              <h3 class="mt-2 text-sm font-semibold">{item.title}</h3>
+              <p class="mt-3 text-sm leading-relaxed text-muted">{item.body}</p>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </section>
+
+  <section id="features" class="border-b border-line">
+    <div class="mx-auto max-w-6xl px-6 py-20">
+      <h2 class="text-2xl font-semibold tracking-tight sm:text-3xl">{d.features.title}</h2>
+      <p class="mt-3 max-w-2xl leading-relaxed text-muted">{d.features.lead}</p>
+      <ul class="mt-8 grid gap-px overflow-hidden border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
+        {
+          d.features.items.map((item) => (
+            <li class="bg-bg p-6">
+              <h3 class="text-sm font-semibold">{item.title}</h3>
+              <p class="mt-3 text-sm leading-relaxed text-muted">{item.body}</p>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+
+  <section id="interfaces" class="border-b border-line">
+    <div class="mx-auto max-w-6xl px-6 py-20">
+      <h2 class="text-2xl font-semibold tracking-tight sm:text-3xl">{d.interfaces.title}</h2>
+      <p class="mt-3 max-w-2xl leading-relaxed text-muted" set:html={d.interfaces.leadHtml} />
+      <div class="mt-8 grid gap-px overflow-hidden border border-line bg-line md:grid-cols-2">
+        <div class="bg-bg p-6 sm:p-8">
+          <h3 class="text-sm font-semibold">{d.interfaces.cliTitle}</h3>
+          <p class="mt-4 text-sm leading-relaxed text-muted">{d.interfaces.cliBody}</p>
+          <code dir="ltr" class="mt-4 block font-mono text-sm text-ink"
+            >{d.interfaces.cliCommand}</code
+          >
+        </div>
+        <div class="bg-bg p-6 sm:p-8">
+          <h3 class="text-sm font-semibold">{d.interfaces.uiTitle}</h3>
+          <p class="mt-4 text-sm leading-relaxed text-muted" set:html={d.interfaces.uiBodyHtml} />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="why" class="border-b border-line">
+    <div class="mx-auto max-w-6xl px-6 py-24 sm:py-28">
+      <h2 class="max-w-2xl text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+        {d.why.title}
+      </h2>
+      <div class="mt-8 grid gap-6 text-muted leading-relaxed md:grid-cols-2 md:gap-12">
+        <p>{d.why.p1}</p>
+        <p>{d.why.p2}</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="podman" class="border-b border-line">
+    <div class="mx-auto max-w-6xl px-6 py-24 sm:py-28">
+      <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">{d.podman.title}</h2>
+      <p class="mt-4 max-w-2xl text-muted leading-relaxed">{d.podman.lead}</p>
+
+      <div class="mt-10 overflow-x-auto border border-line">
+        <table class="w-full min-w-3xl text-start text-sm">
+          <caption class="sr-only">{d.podman.table.caption}</caption>
+          <thead class="bg-panel text-muted">
+            <tr>
+              <th scope="col" class="px-5 py-3 font-medium"></th>
+              <th scope="col" class="px-5 py-3 font-medium">{d.podman.table.docker}</th>
+              <th scope="col" class="px-5 py-3 font-medium text-ink">{d.podman.table.podman}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-line">
+            {
+              d.podman.table.rows.map((row) => (
+                <tr>
+                  <th scope="row" class="px-5 py-4 align-top font-mono text-xs font-normal text-muted">
+                    {row.label}
+                  </th>
+                  <td class="px-5 py-4 align-top text-muted" set:html={row.dockerHtml ?? row.docker ?? ''} />
+                  <td class="px-5 py-4 align-top text-muted" set:html={row.podmanHtml ?? row.podman ?? ''} />
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-16 text-2xl font-semibold tracking-tight">{d.podman.rootlessTitle}</h3>
+      <div class="mt-6 grid gap-6 text-sm leading-relaxed text-muted md:grid-cols-2 md:gap-10">
+        {
+          d.podman.rootless.map((item) => (
+            <p>
+              <strong class="font-semibold text-ink">{item.lead}</strong>{' '}
+              {item.bodyHtml ? <span set:html={item.bodyHtml} /> : item.body}
+            </p>
+          ))
+        }
+      </div>
+      <p class="mt-10 border border-line bg-panel p-5 text-sm leading-relaxed text-muted" set:html={d.podman.limitHtml} />
+    </div>
+  </section>
+
+  <section id="how" class="border-b border-line">
+    <div class="relative mx-auto max-w-6xl px-6 py-24 sm:py-28">
+      <div class="pointer-events-none absolute inset-y-0 start-6 hidden w-px bg-line md:block" aria-hidden="true"></div>
+      <div class="rail pointer-events-none absolute inset-y-0 start-6 hidden w-px origin-top bg-accent md:block" aria-hidden="true"></div>
+      <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">{d.how.title}</h2>
+      <p class="mt-4 max-w-2xl text-muted">{d.how.lead}</p>
+
+      <ol class="mt-12 grid gap-8 ps-0 md:ps-10">
+        {
+          d.how.steps.map((step, index) => (
+            <li class="grid gap-2 md:grid-cols-[minmax(0,20rem)_1fr] md:gap-8">
+              <div class="flex items-baseline gap-3">
+                <span class="font-mono text-xs text-accent">{String(index + 1).padStart(2, '0')}</span>
+                <code dir="ltr" class="font-mono text-sm text-ink">{step.cmd}</code>
+              </div>
+              <p class="text-sm leading-relaxed text-muted">{step.text}</p>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </section>
+
+  <section id="store" class="border-b border-line">
+    <div class="mx-auto max-w-6xl px-6 py-24 sm:py-28">
+      <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">{d.store.title}</h2>
+      <p class="mt-4 max-w-2xl text-muted leading-relaxed" set:html={d.store.leadHtml} />
+      <p class="mt-3 max-w-2xl text-sm text-muted leading-relaxed" set:html={d.store.noteHtml} />
+
+      <h3 class="mt-12 text-xs font-semibold text-muted">
+        {d.store.appsLabel}
+      </h3>
+      <ul class="mt-4 grid gap-px overflow-hidden border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
+        {
+          d.store.apps.map((app) => (
+            <li>
+              <a
+                href={storeApp(app.name)}
+                class="group flex h-full flex-col gap-1 bg-bg p-4 hover:bg-panel"
+              >
+                <span class="font-mono text-sm text-ink group-hover:text-accent">{app.name}</span>
+                <span class="text-xs text-muted">{app.role}</span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+
+  <section id="lifecycle" class="border-b border-line">
+    <div class="mx-auto max-w-6xl px-6 py-24 sm:py-28">
+      <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">{d.lifecycle.title}</h2>
+      <ul class="mt-10 divide-y divide-line border-y border-line">
+        {
+          d.lifecycle.items.map((item) => (
+            <li class="grid gap-2 py-6 md:grid-cols-[minmax(0,20rem)_1fr] md:gap-8">
+              <code dir="ltr" class="font-mono text-sm text-ink">{item.cmd}</code>
+              <p class="text-sm leading-relaxed text-muted" set:html={item.bodyHtml ?? item.body ?? ''} />
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+
+  <section id="inside" class="border-b border-line">
+    <div class="mx-auto max-w-6xl px-6 py-24 sm:py-28">
+      <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">{d.inside.title}</h2>
+      <div class="mt-10 grid gap-12 md:grid-cols-2 md:gap-16">
+        <div>
+          <h3 class="text-sm font-semibold">{d.inside.leftTitle}</h3>
+          <ul class="mt-4 grid gap-3 text-sm leading-relaxed text-muted">
+            {d.inside.left.map((item) => <li class="flex gap-3"><span class="mt-2 size-1.5 shrink-0 rounded-full bg-accent"></span><span>{item}</span></li>)}
+          </ul>
+          <h4 class="mt-8 text-xs font-semibold text-muted">{d.inside.pathsTitle}</h4>
+          <dl class="mt-3 grid gap-2 text-sm">
+            {
+              d.inside.paths.map((path) => (
+                <div class="flex flex-wrap items-baseline gap-x-3">
+                  <dt dir="ltr" class="font-mono text-xs text-ink">{path.value}</dt>
+                  <dd class="text-xs text-muted">{path.label}</dd>
+                </div>
+              ))
+            }
+          </dl>
+        </div>
+        <div>
+          <h3 class="text-sm font-semibold">{d.inside.rightTitle}</h3>
+          <ul class="mt-4 grid gap-3 text-sm leading-relaxed text-muted">
+            {d.inside.right.map((item) => <li class="flex gap-3"><span class="mt-2 size-1.5 shrink-0 rounded-full bg-accent"></span><span>{item}</span></li>)}
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="targets" class="border-b border-line">
+    <div class="mx-auto grid max-w-6xl gap-12 px-6 py-24 sm:py-28 md:grid-cols-2">
+      <div>
+        <h2 class="text-2xl font-semibold tracking-tight">{d.targets.builtTitle}</h2>
+        <ul class="mt-6 grid gap-3 text-muted">
+          {
+            d.targets.built.map((item) => (
+              <li class="flex gap-3">
+                <span class="mt-2 size-1.5 shrink-0 rounded-full bg-accent"></span>
+                <span>{item}</span>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+      <div>
+        <h2 class="text-2xl font-semibold tracking-tight">{d.targets.notTitle}</h2>
+        <ul class="mt-6 grid gap-3 text-muted">
+          {
+            d.targets.not.map((item) => (
+              <li class="flex gap-3">
+                <span class="mt-2 size-1.5 shrink-0 rounded-full bg-line"></span>
+                <span>{item}</span>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="status">
+    <div class="mx-auto max-w-6xl px-6 py-24 sm:py-28">
+      <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">{d.status.title}</h2>
+      <div class="mt-8 grid gap-6 text-muted leading-relaxed md:grid-cols-2 md:gap-12">
+        <p>{d.status.p1}</p>
+        <p>{d.status.p2}</p>
+      </div>
+      <p class="mt-10">
+        <a
+          href="https://github.com/MamunAlshawa/Podme"
+          class="inline-flex items-center gap-2 border border-line bg-panel px-4 py-2 text-sm hover:border-accent hover:text-accent"
+          >{d.status.cta}</a
+        >
+      </p>
+    </div>
+  </section>
+</Base>

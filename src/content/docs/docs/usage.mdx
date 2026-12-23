@@ -1,0 +1,152 @@
+---
+title: Usage
+description: CLI usage, backups, logs, the web UI and problem reporting.
+---
+
+## CLI usage
+
+```sh
+podmecli setup --domain example.com --timezone Europe/Istanbul  # run first
+podmecli update                  # fetch the app store
+podmecli config set-domain example.com
+podmecli config set-tls internal   # or acme
+podmecli config show-tls           # print the stored mode
+podmecli config set-timezone Europe/Istanbul
+podmecli config show-timezone
+podmecli tls ca --out ca.crt       # local CA for client trust
+podmecli install ghost
+podmecli install linkwarden --env ALLOW_PRIVATE_NETWORK_ACCESS=true
+podmecli config set-env linkwarden --env ALLOW_PRIVATE_NETWORK_ACCESS=false
+podmecli status ghost
+podmecli backup export           # ~/Podme/backup/podme.tar.zst
+podmecli remove ghost --all
+podmecli serve                   # web UI on http://127.0.0.1:8090
+podmecli -v status ghost         # add debug-level diagnostics on stderr
+podmecli report --out ~/podme-report.txt  # diagnostic report for a bug report
+```
+
+Run `podmecli <command> --help` for each command's details and examples.
+`-v`/`--verbose` raises console logging to debug; it never changes what the
+command does. Detailed debug logs are also written to the persistent log file
+even without `-v`.
+
+### Backups
+
+`backup export` stops every app and writes all `podme-` volumes together with
+`config.json` and the per-app settings in `~/.config/podme/apps` to one
+archive (`~/Podme/backup/podme.tar.zst` by default). Those settings hold the
+generated secrets, database credentials and host folders an app needs to read
+its data again. The archive is created with mode `0600` before the first byte is
+written and atomically renamed into place, so it is readable only by you. Host folders under
+`~/Podme` and the UI password are not part of it.
+
+`backup import` restores the volumes and the settings and lists the apps that
+were installed. Units are not backed up: run `podmecli setup`, then
+`podmecli install <app>` for each listed app to recreate them on the restored
+volumes.
+
+## Web UI
+
+`podmecli serve` starts the UI bundled into the binary together with its JSON
+API. It binds `127.0.0.1:8090` by default; change it with `--addr`.
+
+Caddy publishes the UI at the bare domain, so `https://example.com/` is the UI
+and apps stay at `https://app.example.com/`. `install.sh` runs `podmecli serve`
+as the `podmecli-serve` systemd user service; without the installer, run it
+yourself (or create an equivalent unit).
+
+`install.sh` prompts for the web UI password before starting the
+`podmecli-serve` service. Without the installer, run
+`podmecli config set-password` from a terminal before `podmecli serve`;
+`serve` also prompts for the initial password when none is set and refuses to
+start without a terminal. The password (at least 8 characters) is stored as a
+bcrypt hash in `~/.config/podme/auth.json`, and the browser holds a signed
+session cookie for 7 days. There is no HTTP first-run setup endpoint. If you
+forget the password, delete `auth.json`, run `podmecli config set-password`
+again, and reload the page.
+
+The API is internal to the UI. `serve` itself stays on loopback; Caddy proxies
+it at the bare domain. The UI is one page: installed apps and a live
+**Resources** widget (CPU, memory, `/` disk usage and network download/upload
+rates from `GET /api/resources`) are shown directly on the home screen, while
+the **Apps** and **Settings** buttons in the header open modals. Apps covers
+store search and install details with host-folder and optional environment
+inputs; Settings covers proxy/TLS/bind, timezone, store refresh, Podme updates,
+backup and purge. Each installed app card has start/stop, credentials and notes,
+remove actions, and an **Options** action for apps declaring optional
+environment settings. The Options modal edits only those optional text values,
+applies the new compose/units without pulling images, and restarts the app when
+it was active.
+The UI is served from the same binary and requires a signed-in session. TLS is
+always on, so the password never crosses the network in clear HTTP. Binding
+`serve` elsewhere with `--addr` only warns because that skips the proxy.
+
+Sign-in failures are throttled: login attempts are serialized, concurrent
+attempts answer 429, and five wrong passwords in a minute lock the account for
+the rest of the minute. JSON bodies are capped at 64 KiB.
+
+### Logs
+
+Every command writes a persistent, structured JSON Lines log to
+`~/.cache/podme/logs/podme.log` (set `PODME_LOG_FILE` to override it). Console
+output on stderr stays human-readable; it is what the `podmecli-serve` unit
+sends to the systemd journal. The persistent log captures debug-level command,
+store and request detail regardless of the console level, with fields for
+command, version, process ID, source location and duration. Files are created
+mode `0600` and rotate at 5 MiB, keeping `.1` to `.3`.
+
+`podmecli serve` logs one line per request to stderr and the persistent log:
+
+```sh
+journalctl --user-unit podmecli-serve -f        # follow
+journalctl --user-unit podmecli-serve -p warning  # failed requests only
+```
+
+Each request line carries `request_id`, `method`, `path`, `status`, `latency`,
+`remote_ip`, and `user_agent`. Errors are logged at `error`, failed requests at
+`warn`, the rest at `info`. A production build defaults to `warn` on the
+console, so only failures appear there; pass `-v` to `podmecli serve` to see
+every request and the debug-level store narration on stderr as well. The JSON
+error body repeats the request ID, so a user can quote it.
+
+Command output (not the served UI) goes to stderr as text and stays on your
+terminal. Known credential values are redacted from command errors and logs,
+and secrets are passed through stdin or environment variables rather than
+process arguments. No log line contains a request body, cookie, or password.
+
+## Report a problem
+
+Report bugs and feature requests in the
+[GitHub issue tracker](https://github.com/MamunAlshawa/Podme/issues/new?template=bug_report.yml).
+Include:
+
+- What you did, in order (`podmecli` commands or web UI actions)
+- What you expected and what happened instead
+- The exact error message and `request_id` if the web UI showed one
+- Your PodmeCli version (`podmecli version`), host OS and architecture
+
+Generate a diagnostic report before opening the issue:
+
+```sh
+podmecli report --out ~/podme-report.txt
+```
+
+The report includes the version, runtime, configuration summary, installed app
+names and recent persistent log lines. Known credentials are redacted, but
+review the file first and remove any sensitive hostnames, paths or values you
+do not want public. `podmecli report --lines 500` includes more history, and
+without `--out` the report is printed to stdout.
+
+For web UI or proxy problems, also attach output from:
+
+```sh
+journalctl --user-unit podmecli-serve -n 100 --no-pager
+```
+
+If the problem started after an install or update, include the app name and
+whether `podmecli update` had been run recently. Never attach passwords,
+`auth.json`, `secure.txt`, backup archives or full app configuration files.
+
+`--addr` is the only option. The UI covers the common operations (installed
+apps, store, domain, update check, backup, purge); anything else stays on the
+CLI.

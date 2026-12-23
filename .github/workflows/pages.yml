@@ -1,0 +1,45 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.5.0"
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - name: Publish dist to gh-pages
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp -a dist /tmp/podme-dist
+          git fetch origin gh-pages
+          git checkout -B gh-pages origin/gh-pages
+          git rm -r --quiet .
+          git clean -fdx
+          cp -a /tmp/podme-dist/. .
+          git add -A
+          if git diff --cached --quiet; then
+            echo "gh-pages is already up to date"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Deploy ${GITHUB_SHA::7}"
+            git push origin gh-pages
+          fi

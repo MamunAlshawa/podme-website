@@ -1,0 +1,131 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --font-sans: "IBM Plex Sans Variable", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --bg: #121516;
+  --panel: #171b1c;
+  --line: #262c2e;
+  --ink: #eceff0;
+  --muted: #9aa4a3;
+  --accent: #2dd4bf;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f6f7f6;
+  --panel: #ffffff;
+  --line: #dde1e0;
+  --ink: #0e1213;
+  --muted: #4e5a59;
+  --accent: #0f766e;
+}
+
+html {
+  scroll-behavior: smooth;
+  /* keep anchored sections clear of the sticky header */
+  scroll-padding-top: 5rem;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Arabic keeps its letterforms; tracking tight would break the joins. */
+/* Commands and paths stay left-to-right inside RTL prose. */
+code,
+pre {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+[lang="ar"] h1,
+[lang="ar"] h2,
+[lang="ar"] h3 {
+  letter-spacing: 0;
+}
+
+.nav-link {
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 4px;
+  transition: text-decoration-color 160ms ease;
+}
+
+.nav-link:hover,
+.nav-link:focus-visible {
+  text-decoration-color: var(--accent);
+}
+
+/* Rail that fills while the pipeline scrolls past. */
+.rail {
+  transform: scaleY(0);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .rail {
+      animation-name: rail-fill;
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: view();
+      animation-range: cover 5% cover 95%;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rail {
+    transform: none;
+  }
+}
+
+@keyframes rail-fill {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+/* The only page-load motion: unit lines arrive in order, once. */
+@media (prefers-reduced-motion: no-preference) {
+  .boot > * {
+    animation: boot-in 240ms linear both;
+    animation-delay: calc(var(--i, 0) * 70ms);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+@keyframes boot-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}

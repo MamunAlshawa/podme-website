@@ -1,0 +1,92 @@
+---
+title: App database inventory
+description: Shared database services and per-app database wiring.
+---
+
+Scan date: 2026-12-22. Scope: the 186 LinuxServer.io apps in `PodmeStore` at
+that date (`upstreams/catalog.yaml` plus generated app metadata and upstream
+LinuxServer readmes; `your-spotify` was checked via `docker-your_spotify`).
+Linkwarden and the shared `meilisearch` service were added later as official
+upstream integrations.
+
+## Rules
+
+- **Official compose defaults are the baseline.** Include every service an
+  upstream compose file runs by default; do not skip a service to simplify an
+  integration. Linkwarden uses shared `postgres` plus shared `meilisearch`.
+- **No MySQL service.** Apps that need MySQL/MySQL protocol use the one shared
+  `mariadb` service.
+- **One shared service per supported engine:** `mariadb`, `postgres`, `mongo`,
+  `redis`, `valkey`, `meilisearch`. Each is a `NoRoute` store app with one
+  pinned image and one volume.
+- Every database app using a shared service gets its own database/user/password
+  (or Redis/Valkey ACL user) inside that one service; no per-app database
+  server. Meilisearch shares one generated master key from its service config
+  with dependent apps.
+- Internal helper containers (for example `immich-machine-learning`) stay under
+  the main app and are never separate store entries or UI apps.
+- Apps where an external database is **optional and SQLite is the default** are
+  intentionally left on SQLite and are not wired to a shared service unless the
+  official integration requires that service.
+- Embedded-SQLite apps and desktop database clients are not wired.
+  `phpmyadmin` is wired as the web admin client for the shared `mariadb`
+  service: it gets its own `podme_phpmyadmin` database/user/password, and other
+  app databases use that app's credentials at login.
+
+## Required external database services (wired)
+
+| App | Shared service(s) | First-run setup |
+|---|---|---|
+| `bookstack` | `mariadb` | env only |
+| `hedgedoc` | `mariadb` | env only |
+| `kimai` | `mariadb` | env only |
+| `lychee` | `mariadb` | env only |
+| `nextcloud` | `mariadb` | `occ maintenance:install` bootstrap |
+| `phpmyadmin` | `mariadb` | env only; log in with `DB_USERNAME`/`DB_PASSWORD` |
+| `projectsend` | `mariadb` | config + installer PHP bootstrap |
+| `planka` | `postgres` | migrations + default admin env on start |
+| `netbox` | `postgres`, `redis` | migrations + superuser env on start |
+| `mastodon` | `postgres`, `redis` | Rails secrets env + nginx proxy-header bootstrap |
+| `unifi-network-application` | `mongo` | `system.properties` from env; first-run wizard for admin |
+| `your-spotify` | `mongo` | migrations on start; needs Spotify client ID/secret |
+| `manyfold` | `valkey` | SQLite remains default; Redis/Valkey is mandatory |
+| `linkwarden` | `postgres`, `meilisearch` | migrations on start; optional settings via `envFields` |
+
+## Optional external database: left on SQLite default (unchanged)
+
+`babybuddy`, `freshrss`, `librespeed`, `speedtest-tracker`, `wikijs`,
+`hishtory-server`, and the optional database choice in `manyfold`.
+
+## Embedded SQLite only / desktop clients / no external DB
+
+All other apps in the 186-app store, including `healthchecks`, `pwndrop`,
+`duplicati`, `sqlitebrowser` and `mysql-workbench`. No shared database service
+is required for these.
+
+## Network exposure
+
+Shared services publish no host ports. Each shared service pod and every app
+that declares a dependency on it join the dedicated `podme` Podman network
+(`podme.network`). Services are reached only by their network DNS alias:
+`mariadb:3306`, `postgres:5432`, `mongo:27017`, `redis:6379`, `valkey:6379` and
+`meilisearch:7700`. Apps without shared-service dependencies stay on their
+default network and cannot reach these services.
+
+As defense in depth for existing installs, `install.sh` still adds permanent
+firewalld direct rules that drop incoming TCP traffic to legacy ports `3306`,
+`5432`, `27017`, `6379`, `6380` and `7700` on non-loopback interfaces. Keep
+firewalld enabled and re-run `install.sh` after firewall changes. After
+upgrading an older alpha install, reinstall the shared service apps and their
+dependent apps so their units join `podme.network` and the old host ports are
+removed.
+
+## Provisioning summary
+
+| Service | Store app / image | Container port | Per-app access |
+|---|---|---|---|
+| MariaDB | `mariadb` / `lscr.io/linuxserver/mariadb:11.8.10-r0-ls242` | 3306 | DB + user + password; remote root dropped |
+| PostgreSQL | `postgres` / `docker.io/library/postgres:18.7-alpine` | 5432 | role + database + password |
+| MongoDB | `mongo` / `docker.io/library/mongo:8.0.40-noble` | 27017 | user in `admin` + dbOwner roles on app DB (+ `_stat/_audit/_restore`) |
+| Redis | `redis` / `docker.io/library/redis:8.8.6-alpine` | 6379 | ACL user + password (`~* &* +@all`) |
+| Valkey | `valkey` / `docker.io/valkey/valkey:9.2.2-alpine` | 6379 | ACL user + password (`~* &* +@all`), `redis://` URL |
+| Meilisearch | `meilisearch` / `docker.io/getmeili/meilisearch:v1.13.3` | 7700 | shared generated master key; no per-app account |

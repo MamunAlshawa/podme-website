@@ -1,0 +1,60 @@
+@import '@fontsource-variable/ibm-plex-sans/wght.css';
+@import '@fontsource/ibm-plex-sans-arabic/400.css';
+@import '@fontsource/ibm-plex-sans-arabic/500.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+@import '@fontsource/ibm-plex-mono/latin-500.css';
+
+:root {
+  --sl-font: 'IBM Plex Sans Variable', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif;
+  --sl-font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --sl-content-width: 50rem;
+
+  /* Dark theme: match getpodme.dev */
+  --sl-color-black: #121516;
+  --sl-color-gray-6: #171b1c;
+  --sl-color-gray-5: #262c2e;
+  --sl-color-gray-4: #3a4344;
+  --sl-color-gray-3: #6f7b7a;
+  --sl-color-gray-2: #c8d1d0;
+  --sl-color-gray-1: #eceff0;
+  --sl-color-white: #ffffff;
+  --sl-color-accent-low: #113b36;
+  --sl-color-accent: #2dd4bf;
+  --sl-color-accent-high: #99f6e4;
+  --sl-color-bg: #121516;
+  --sl-color-bg-nav: #171b1c;
+  --sl-color-bg-sidebar: #121516;
+  --sl-color-bg-inline-code: #1f2425;
+  --sl-color-hairline-light: #262c2e;
+  --sl-color-hairline: #262c2e;
+  --sl-color-hairline-shade: #121516;
+}
+
+:root[data-theme='light'] {
+  --sl-color-black: #f6f7f6;
+  --sl-color-white: #0e1213;
+  --sl-color-gray-1: #0e1213;
+  --sl-color-gray-2: #4e5a59;
+  --sl-color-gray-3: #687675;
+  --sl-color-gray-4: #9aa4a3;
+  --sl-color-gray-5: #c8cfce;
+  --sl-color-gray-6: #dde1e0;
+  --sl-color-gray-7: #ffffff;
+  --sl-color-accent-low: #ccfbf1;
+  --sl-color-accent: #0f766e;
+  --sl-color-accent-high: #0f766e;
+  --sl-color-bg: #f6f7f6;
+  --sl-color-bg-nav: #ffffff;
+  --sl-color-bg-sidebar: #ffffff;
+  --sl-color-bg-inline-code: #edf0ef;
+  --sl-color-hairline-light: #dde1e0;
+  --sl-color-hairline: #dde1e0;
+  --sl-color-hairline-shade: #dde1e0;
+}
+
+/* Keep code readable inside RTL Arabic pages. */
+[dir='rtl'] pre,
+[dir='rtl'] code {
+  direction: ltr;
+  unicode-bidi: isolate;
+}

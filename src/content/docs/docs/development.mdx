@@ -1,0 +1,67 @@
+---
+title: Development
+description: Build commands, conventions and linting.
+---
+
+Every command's run steps, the external commands it shells out to, the paths it
+touches, and where each step fails are diagrammed in
+[operation flow diagrams](../flows/).
+
+```sh
+just fmt       # gofmt -w .
+just vet       # go vet ./...
+just tidy      # go mod tidy
+just build     # dev build -> ./podmecli
+just ui        # Nuxt build -> internal/web/dist (embedded)
+just build-ui  # ui + build
+just package   # static release zip + .sha256 (tag workflow runs this)
+just lint      # golangci-lint run (if installed)
+just check     # gofmt, vet, and store drift (STORE=../PodmeStore by default)
+just release-check  # fail if VERSION is already tagged; run before tagging
+just           # default: fmt vet tidy build
+```
+
+There are no Go tests. The UI dev loop needs two terminals:
+
+```sh
+podmecli serve                       # API on 127.0.0.1:8090
+cd web && bun run dev                # UI on 127.0.0.1:3000, /api proxied
+```
+
+## Conventions
+
+- **Naming**: `camelCase` for variables, parameters, and unexported symbols;
+  `PascalCase` for exported ones. Matches Go's `gofmt`/`golint` conventions.
+- **Logging**: use `log/slog` with the `slog.String("name", value)` key/value
+  style, and log to the source (`internal/store`) rather than from `cmd`, which
+  prints user-facing results to stdout. The default level is `info`, and the
+  levels are load-bearing:
+  - `Debug` — step-by-step progress and the values it used. Silent unless the
+    user passes `-v`/`--verbose`, which is the first thing to ask for in a bug
+    report. Do not log anything here that the user must act on.
+  - `Info` — only progress markers for genuinely slow operations (image pulls,
+    podlet, volume exports). Everything the user needs to know is printed by
+    `cmd`, not logged.
+  - `Warn` — something went wrong but the command succeeded: a tolerated
+    cleanup failure, a config mismatch, unparseable metadata.
+  - `Error` — the operation could not complete safely, including rollback
+    failures. Never demote these to `Warn`.
+
+  `just build-prod` stamps the level down to `warn` so release binaries stay
+  quiet; warnings and errors are never compiled out. A production binary still
+  honours `-v` for a full trace.
+- **Errors**: wrap with `fmt.Errorf("context: %w", err)`. Do not start messages
+  with a capital letter or end them with punctuation (Go convention).
+- **Exec**: shell out through the shared `store.run`/`store.runOut` helpers
+  (context timeout + combined output) rather than raw `exec.CommandContext`.
+- **Layout**: logic lives in `internal/store`; `cmd` only wires cobra commands
+  to the store. `internal/web` serves the JSON API and the embedded SPA; the
+  Nuxt sources are in `web/`.
+- **Security**: never commit secrets; keep external references (like the old
+  API, `oldpodmeapi/`) gitignored.
+
+## Linting
+
+`.golangci.yml` configures `errcheck`, `govet`, `ineffassign`, `staticcheck`,
+`unused`, `revive`, `gosec`, `dupl`, and `gocritic`. Run `just lint` (requires
+[golangci-lint](https://golangci-lint.run/)).

@@ -1,0 +1,24 @@
+---
+interface Props {
+  command: string;
+  note?: string;
+  label: string;
+}
+
+const { command, note, label } = Astro.props;
+---
+
+<figure class="border border-line bg-panel">
+  <div class="flex items-start gap-3 p-4">
+    <pre class="min-w-0 flex-1 overflow-x-auto font-mono text-sm leading-relaxed text-ink"><code
+        >{command}</code
+      ></pre>
+    <button
+      type="button"
+      data-copy={command}
+      class="shrink-0 rounded border border-line px-2 py-1 font-mono text-xs text-muted hover:text-ink"
+      >{label}</button
+    >
+  </div>
+  {note && <figcaption class="border-t border-line px-4 py-2 text-xs text-muted">{note}</figcaption>}
+</figure>
