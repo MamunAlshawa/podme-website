@@ -68,7 +68,7 @@ rather than editing generated files.</p>
 <div class="sl-heading-wrapper level-h2"><h2 id="generating-an-app">Generating an app</h2><a class="sl-anchor-link" href="#generating-an-app"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Generating an app”</span></a></div>
 <p>Requirements:</p>
 <ul>
-<li><code dir="auto">podmecli</code> 0.0.20 or newer, from the release archive.</li>
+<li>The latest <code dir="auto">podmecli</code> release from the release archive.</li>
 <li>A git checkout of <code dir="auto">PodmeOfficialRepository</code> you can commit to; this is the
 <code dir="auto">--store</code> directory.</li>
 <li>Network access for the catalogue, the upstream <code dir="auto">readme-vars.yml</code>, and the logo.</li>
@@ -320,12 +320,13 @@ its own database or search server image (<code dir="auto">mariadb</code>, <code 
 (<code dir="auto">/var/lib/mysql</code>, <code dir="auto">/var/lib/mariadb</code>, <code dir="auto">/var/lib/postgresql</code>,
 <code dir="auto">/var/lib/redis</code>, <code dir="auto">/var/lib/valkey</code>, <code dir="auto">/data/db</code>, <code dir="auto">/meili_data</code>); <code dir="auto">store gen</code>
 rejects that. Every database-dependent app uses <code dir="auto">@stack:</code> tokens and gets its
-own <code dir="auto">podme_&lt;app&gt;</code> database, user and generated password inside the one
+own app-specific database, user and generated password inside the one
 service. MySQL is not a shared service: MySQL-protocol apps use MariaDB.
-Meilisearch keeps one generated master key on its service config and shares
-it with dependent apps via <code dir="auto">@stack:meilisearch.password</code>. <code dir="auto">internal/dbservice</code>
-holds this shared-service list, allowed images and rejected data paths used by
-the validator.</li>
+Meilisearch keeps one generated master key on its service config; dependent
+apps receive a per-app API key created by the shared provisioner, with
+index/document/settings access but without key or server administration.
+<code dir="auto">internal/dbservice</code> holds this shared-service list, allowed images and
+rejected data paths used by the validator.</li>
 <li>Optional user settings use <code dir="auto">envFields:</code> in the manifest. Only optional plain
 variables are listed; their default comes from <code dir="auto">env:</code>. Every field renders as
 a plain text input in the web UI and can be set with CLI <code dir="auto">--env KEY=value</code>
