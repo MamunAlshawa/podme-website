@@ -9,7 +9,7 @@ configuration, and data may change without notice. Back up your data and use it
 at your own risk.
 :::
 
-## Install on AlmaLinux 10
+## Install on AlmaLinux 10 or Debian 13+
 
 ```sh
 # home server: Caddy signs with its own local CA
@@ -22,7 +22,9 @@ curl -fsSL https://raw.githubusercontent.com/MamunAlshawa/Podme/main/install.sh 
 ```
 
 The script resolves the latest GitHub release tag, then installs `podman`,
-`git`, `zstd`, `unzip`, `curl`, `firewalld`, `tar`, and `xz` with dnf, the latest
+`git`, `zstd`, `unzip`, `curl`, `firewalld`, `tar`, and `xz` with dnf on
+AlmaLinux 10 (plus `uidmap`, `slirp4netns`, `passt`, `dbus-user-session`, and
+`ca-certificates` with apt on Debian 13+), the latest
 [podlet](https://github.com/containers/podlet) release, and the `podmecli`
 binary from that release into `~/.local/bin`. It first replaces itself with
 the `install.sh` from that same tag, so the script and the binary always come
