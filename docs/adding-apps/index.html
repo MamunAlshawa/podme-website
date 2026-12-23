@@ -200,6 +200,11 @@ site file.</p>
 <td>Optional user-editable environment variables generated from manifest <code dir="auto">envFields:</code>: plain-text inputs with labels, descriptions and defaults. Generated, required, derived and stack values are never listed.</td>
 </tr>
 <tr>
+<td><code dir="auto">CustomEnv</code></td>
+<td>no</td>
+<td>Set from manifest <code dir="auto">customEnv: true</code>: lets users add/change/remove plain custom env variables not present in <code dir="auto">Env</code>; managed keys and <code dir="auto">__</code> keys remain rejected.</td>
+</tr>
+<tr>
 <td><code dir="auto">Website</code></td>
 <td>ignored</td>
 <td>Kept by some existing apps, the CLI never reads it.</td>
@@ -297,8 +302,18 @@ and <code dir="auto">@url/&lt;path&gt;</code> to append a public URL path.</li>
 <li>Follow the official upstream compose file by default: include every service
 it runs by default instead of treating a service as optional to simplify the
 integration. Internal helper containers (for example
-<code dir="auto">immich-machine-learning</code>) stay inside the main app pod and are never
-separate store apps or duplicate entries.</li>
+<code dir="auto">immich-machine-learning</code> and <code dir="auto">karakeep-chrome</code>) stay inside the main app pod
+and are never separate store apps or duplicate entries. Declare them in the
+manifest’s <code dir="auto">helpers:</code> list with a pinned registry-qualified <code dir="auto">image</code> and <code dir="auto">tag</code>,
+optional <code dir="auto">command</code>, <code dir="auto">init</code>, and <code dir="auto">volumePaths</code>; the generator renders them as
+extra compose services in the app pod with no route or published port.
+Siblings talk over <code dir="auto">127.0.0.1</code> because the pod shares one network namespace.</li>
+<li>PostgreSQL extensions needed by an app go in <code dir="auto">postgresExtensions:</code> (names
+matching <code dir="auto">[a-z0-9][a-z0-9_-]*</code>) and require a <code dir="auto">@stack:postgres</code> token. The
+shared postgres provisioner installs or upgrades them as the postgres
+superuser in the app database before start, so extensions that require
+superuser (<code dir="auto">vector</code>, <code dir="auto">earthdistance</code>, …) work without granting the app
+role elevated privileges.</li>
 <li>There is only one shared app per service in the store. Do not give an app
 its own database or search server image (<code dir="auto">mariadb</code>, <code dir="auto">mysql</code>, <code dir="auto">postgres</code>,
 <code dir="auto">mongo</code>, <code dir="auto">redis</code>, <code dir="auto">valkey</code>, <code dir="auto">meilisearch</code>) or shared data volume
@@ -317,11 +332,18 @@ a plain text input in the web UI and can be set with CLI <code dir="auto">--env 
 (<code dir="auto">install</code>) or <code dir="auto">podmecli config set-env &lt;app&gt; --env KEY=value</code> (installed
 app). Clearing a value restores the manifest default. Never expose required,
 generated, derived, stack or internal (<code dir="auto">__</code>) values there.
-<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="yaml"><code><div class="ec-line"><div class="code"><span style="--0:#7FDBCA;--1:#111111">env</span><span style="--0:#D6DEEB;--1:#403F53">:</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#111111">ALLOW_PRIVATE_NETWORK_ACCESS</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#ECC48D;--1:#984E4D">false</span><span style="--0:#D9F5DD;--1:#111111">"</span></div></div><div class="ec-line"><div class="code"><span style="--0:#7FDBCA;--1:#111111">envFields</span><span style="--0:#D6DEEB;--1:#403F53">:</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#D6DEEB;--1:#403F53">  </span></span><span style="--0:#D6DEEB;--1:#403F53">- </span><span style="--0:#7FDBCA;--1:#111111">key</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#ECC48D;--1:#3B61B0">ALLOW_PRIVATE_NETWORK_ACCESS</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#111111">label</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#ECC48D;--1:#3B61B0">Allow private network access</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#111111">description</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#ECC48D;--1:#3B61B0">Allow this app to reach private or LAN addresses.</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="env:  ALLOW_PRIVATE_NETWORK_ACCESS: &quot;false&quot;envFields:  - key: ALLOW_PRIVATE_NETWORK_ACCESS    label: Allow private network access    description: Allow this app to reach private or LAN addresses."><div></div></button></div></figure></div>
+Add <code dir="auto">customEnv: true</code> to opt an app into user-added custom variables too:
+keys must be valid env names not present in the manifest <code dir="auto">Env</code> map (managed
+secrets, stack values, URLs, <code dir="auto">PUID</code>/<code dir="auto">PGID</code>/<code dir="auto">TZ</code> stay blocked) and values are
+single-line; <code dir="auto">injectEnv</code> writes them into every compose service at render
+time and the UI/CLI support add, change and remove (<code dir="auto">config remove-env</code>).
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="yaml"><code><div class="ec-line"><div class="code"><span style="--0:#7FDBCA;--1:#111111">env</span><span style="--0:#D6DEEB;--1:#403F53">:</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#111111">ALLOW_PRIVATE_NETWORK_ACCESS</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#ECC48D;--1:#984E4D">false</span><span style="--0:#D9F5DD;--1:#111111">"</span></div></div><div class="ec-line"><div class="code"><span style="--0:#7FDBCA;--1:#111111">envFields</span><span style="--0:#D6DEEB;--1:#403F53">:</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#D6DEEB;--1:#403F53">  </span></span><span style="--0:#D6DEEB;--1:#403F53">- </span><span style="--0:#7FDBCA;--1:#111111">key</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#ECC48D;--1:#3B61B0">ALLOW_PRIVATE_NETWORK_ACCESS</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#111111">label</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#ECC48D;--1:#3B61B0">Allow private network access</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#111111">description</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#ECC48D;--1:#3B61B0">Allow this app to reach private or LAN addresses.</span></div></div><div class="ec-line"><div class="code"><span style="--0:#7FDBCA;--1:#111111">customEnv</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#FF6A83;--1:#A24848">true</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="env:  ALLOW_PRIVATE_NETWORK_ACCESS: &quot;false&quot;envFields:  - key: ALLOW_PRIVATE_NETWORK_ACCESS    label: Allow private network access    description: Allow this app to reach private or LAN addresses.customEnv: true"><div></div></button></div></figure></div>
 </li>
 <li>The manifest supports registry-qualified images (<code dir="auto">image: docker.io/library/postgres</code>)
-with an optional per-app <code dir="auto">upstream:</code> and <code dir="auto">command:</code> list rendered into
-compose (<code dir="auto">App.Command</code>, used by Redis/Valkey for <code dir="auto">--requirepass ${REDIS_PASSWORD}</code>).</li>
+with an optional per-app <code dir="auto">upstream:</code>, <code dir="auto">command:</code> list, <code dir="auto">helpers:</code> list, and
+<code dir="auto">postgresExtensions:</code> list rendered into compose/metadata. <code dir="auto">helpers</code> use the
+same registry-qualified image pin rules and cannot run database server images
+or shared data volumes.</li>
 <li>A first-run web wizard that must be skipped to keep install zero-config needs
 a hook in <code dir="auto">internal/store/bootstrap.go</code> and a <code dir="auto">bootstrap_&lt;app&gt;.go</code> file
 (Nextcloud <code dir="auto">occ maintenance:install</code>, ProjectSend config + installer queries,

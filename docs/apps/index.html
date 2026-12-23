@@ -93,13 +93,16 @@ generated secrets in the app config file and shown in the web UI’s credentials
 dialog.</p>
 <p>Optional environment settings are declared by the manifest’s <code dir="auto">envFields</code> and
 exposed in the install dialog and the installed app’s Options dialog as plain
-text inputs. <code dir="auto">--env KEY=value</code> overrides optional settings at install time;
-<code dir="auto">podmecli config set-env &lt;app&gt; --env KEY=value</code> updates an installed app without
-pulling images again. An empty value resets the optional setting to its default.
-Generated, derived, stack, required and internal values are managed
-automatically and are not user-editable. <code dir="auto">@domain</code> and <code dir="auto">@url</code> follow the
-configured domain and scheme at every install, so changing either later reaches
-the app the next time it is installed.</p>
+text inputs. Apps with <code dir="auto">customEnv</code> also let you add, change and remove custom
+<code dir="auto">KEY=value</code> variables in both dialogs, subject to the rule that managed
+secrets, service credentials and URLs cannot be overridden. <code dir="auto">--env KEY=value</code>
+sets values at install time; <code dir="auto">podmecli config set-env &lt;app&gt; --env KEY=value</code>
+adds/changes an editable variable without pulling images again, and
+<code dir="auto">podmecli config remove-env &lt;app&gt; KEY...</code> removes a custom variable or resets
+a declared field to its default. Generated, derived, stack, required and
+internal values are managed automatically and are not user-editable. <code dir="auto">@domain</code>
+and <code dir="auto">@url</code> follow the configured domain and scheme at every install, so
+changing either later reaches the app the next time it is installed.</p>
 <p>There is no MySQL service. Every app that needs MySQL/MySQL protocol uses the
 shared MariaDB service.</p>
 <p>Some first-run wizards are completed inside the container after start:
@@ -117,7 +120,13 @@ file and <code dir="auto">podme-app.json</code> (including its <code dir="auto">
 manifest, not the generated files. Follow the official upstream compose file by
 default: include every service it runs by default (for example Linkwarden’s
 shared Meilisearch), and keep internal helper containers hidden under the main
-app rather than exposing them as separate apps.</p>
+app rather than exposing them as separate apps. Helpers are declared in the
+manifest’s <code dir="auto">helpers:</code> list (pinned image and tag, optional command, <code dir="auto">init</code>, and
+named volumes) and become extra compose services in the same app pod, with no
+route or published port; sibling containers talk over <code dir="auto">127.0.0.1</code>. Apps that
+need PostgreSQL extensions list them in <code dir="auto">postgresExtensions:</code>; the shared
+postgres provisioner installs and upgrades them as the postgres superuser while
+the app keeps its restricted database role.</p>
 <p>The record is necessary because unit names cannot be derived from the app name.
 <code dir="auto">podlet</code> names a unit after the compose project and service, but falls back to a
 service’s <code dir="auto">container_name</code> when the compose file sets one, so <code dir="auto">rustdesk</code> becomes
