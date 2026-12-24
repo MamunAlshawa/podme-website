@@ -67,7 +67,7 @@ generated values.</li>
 <li>It creates default host folders under <code dir="auto">~/Podme/&lt;app&gt;/&lt;folder&gt;</code> when a
 required folder is not set.</li>
 <li>It prepares any required shared service (MariaDB, PostgreSQL, MongoDB,
-Redis, Valkey or Meilisearch) and gives the app its own credentials.</li>
+Valkey or Meilisearch) and gives the app its own credentials.</li>
 <li>It converts the compose file to systemd user units with <code dir="auto">podlet</code>, writes
 the Caddy route, reloads systemd/Caddy and starts the app.</li>
 </ol>
@@ -85,7 +85,8 @@ needs. Podme supports plain values and these tokens:</p>
 <li><code dir="auto">@domain</code> — the app’s host name (<code dir="auto">app.domain</code>).</li>
 <li><code dir="auto">@url</code>, <code dir="auto">@url/&lt;path&gt;</code> — the app’s public URL using the configured scheme.</li>
 <li><code dir="auto">@stack:&lt;service&gt;.&lt;field&gt;</code> — a shared service value: <code dir="auto">host</code>, <code dir="auto">port</code>,
-<code dir="auto">database</code>, <code dir="auto">user</code>, <code dir="auto">password</code>, <code dir="auto">url</code>, or <code dir="auto">authsource</code> for MongoDB.</li>
+<code dir="auto">database</code>, <code dir="auto">database2</code> (Valkey’s secondary database for NetBox), <code dir="auto">user</code>,
+<code dir="auto">password</code>, <code dir="auto">url</code>, or <code dir="auto">authsource</code> for MongoDB.</li>
 </ul>
 <p>Generated values and shared-service credentials are saved in
 <code dir="auto">~/.config/podme/apps/&lt;app&gt;.json</code> with mode <code dir="auto">0600</code> and shown in the web UI’s
@@ -136,8 +137,7 @@ shared services.</li>
 Podman network (<code dir="auto">podme-&lt;app&gt;</code>, option <code dir="auto">isolate=strict</code>); apps cannot reach
 other apps or shared services they do not require. Apps that require a shared
 service reach it by DNS alias on their own network: <code dir="auto">mariadb:3306</code>,
-<code dir="auto">postgres:5432</code>, <code dir="auto">mongo:27017</code>, <code dir="auto">redis:6379</code>, <code dir="auto">valkey:6379</code>,
-<code dir="auto">meilisearch:7700</code>. A shared service with no dependents stays on the legacy
+<code dir="auto">postgres:5432</code>, <code dir="auto">mongo:27017</code>, <code dir="auto">valkey:6379</code>, <code dir="auto">meilisearch:7700</code>. A shared service with no dependents stays on the legacy
 <code dir="auto">podme</code> network as an anchor.</li>
 <li>Existing apps on the legacy <code dir="auto">podme</code> network keep working. Reinstalling them
 or changing their options with <code dir="auto">config set-env</code> moves them to their own
@@ -173,18 +173,13 @@ depth.</p>
 <td>27017</td>
 </tr>
 <tr>
-<td><code dir="auto">redis</code></td>
-<td>Redis apps</td>
-<td>6379</td>
-</tr>
-<tr>
 <td><code dir="auto">valkey</code></td>
-<td>Valkey apps</td>
+<td>Valkey apps (logical DB per app)</td>
 <td>6379</td>
 </tr>
 <tr>
 <td><code dir="auto">meilisearch</code></td>
-<td>Search apps</td>
+<td>Search apps (scoped per-index key)</td>
 <td>7700</td>
 </tr>
 </tbody>

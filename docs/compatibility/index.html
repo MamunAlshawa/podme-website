@@ -77,8 +77,8 @@ shared database services are provisioned and the app starts.</li>
 apps cannot reach each other or shared services they do not require. Apps
 installed before this change keep working on the legacy <code dir="auto">podme</code> network until
 reinstalled or reconfigured.</li>
-<li><strong>Shared services:</strong> MariaDB, PostgreSQL, MongoDB, Redis, Valkey and
-Meilisearch are installed once and shared. See <a href="../databases/">Databases</a>.</li>
+<li><strong>Shared services:</strong> MariaDB, PostgreSQL, MongoDB, Valkey and Meilisearch
+are installed once and shared. See <a href="../databases/">Databases</a>.</li>
 <li><strong>Helper containers:</strong> Immich’s machine-learning helper and Karakeep’s
 Chrome helper run inside their app’s pod and are managed with the main app.</li>
 <li><strong>Updates:</strong> <code dir="auto">podmecli update</code> refreshes the store and reports app versions.
@@ -105,11 +105,13 @@ internally, so an HTTP-only probe can report an error even when it is working.</
 <li><strong>AudioSilo:</strong> check the container logs for the generated admin credentials.</li>
 <li><strong>Manyfold:</strong> keeps SQLite as its database and uses shared Valkey.</li>
 <li><strong>Speedtest Tracker:</strong> finish setup at <code dir="auto">/getting-started</code>.</li>
-<li><strong>Immich:</strong> requires shared PostgreSQL with the <code dir="auto">vector</code>, <code dir="auto">earthdistance</code>,
-<code dir="auto">uuid-ossp</code>, <code dir="auto">unaccent</code>, <code dir="auto">cube</code> and <code dir="auto">pg_trgm</code> extensions, plus shared Valkey
-and its machine-learning helper. Migrations run on start.</li>
+<li><strong>Immich:</strong> requires shared PostgreSQL with the allowlisted <code dir="auto">vector</code>,
+<code dir="auto">earthdistance</code>, <code dir="auto">cube</code>, <code dir="auto">uuid-ossp</code>, <code dir="auto">unaccent</code> and <code dir="auto">pg_trgm</code> extensions,
+plus shared Valkey and its machine-learning helper. Migrations run on start.</li>
 <li><strong>Karakeep:</strong> keeps SQLite and uses shared Meilisearch plus its hidden Chrome
-helper. Create the admin account in the web UI on first visit.</li>
+helper. Full-text search uses its scoped <code dir="auto">bookmarks</code> key; the optional vector
+store is disabled because index-scoped keys cannot call <code dir="auto">/version</code>. Create
+the admin account in the web UI on first visit.</li>
 <li><strong>Linkwarden:</strong> uses shared PostgreSQL and Meilisearch; optional settings can
 be changed in the web UI or with <code dir="auto">podmecli config set-env</code>.</li>
 </ul>

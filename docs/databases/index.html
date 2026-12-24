@@ -88,7 +88,7 @@ their own database or search server containers.</p>
 <td>PostgreSQL</td>
 <td><code dir="auto">postgres</code> / <code dir="auto">docker.io/pgvector/pgvector:0.8.7-pg18</code></td>
 <td>5432</td>
-<td>Own role and database; declared extensions installed as superuser; other roles cannot connect via <code dir="auto">PUBLIC</code></td>
+<td>Own role and database; allowlisted extensions installed as superuser; other roles cannot connect via <code dir="auto">PUBLIC</code></td>
 </tr>
 <tr>
 <td>MongoDB</td>
@@ -97,38 +97,44 @@ their own database or search server containers.</p>
 <td>Own database with <code dir="auto">dbOwner</code> on that database (Unifi also gets its related databases and monitor role)</td>
 </tr>
 <tr>
-<td>Redis</td>
-<td><code dir="auto">redis</code> / <code dir="auto">docker.io/library/redis:8.8.6-alpine</code></td>
-<td>6379</td>
-<td>Own ACL user and password; admin and destructive commands denied</td>
-</tr>
-<tr>
 <td>Valkey</td>
 <td><code dir="auto">valkey</code> / <code dir="auto">docker.io/valkey/valkey:9.2.2-alpine</code></td>
 <td>6379</td>
-<td>Own ACL user and password; admin and destructive commands denied</td>
+<td>Own logical database ID(s), ACL user and password; <code dir="auto">db=</code> database ACL and explicit Pub/Sub channels; admin and destructive commands denied</td>
 </tr>
 <tr>
 <td>Meilisearch</td>
 <td><code dir="auto">meilisearch</code> / <code dir="auto">docker.io/getmeili/meilisearch:v1.55.0</code></td>
 <td>7700</td>
-<td>Own API key with index/document/settings access, without key or server administration</td>
+<td>Own API key scoped to declared indexes and index-scoped actions, without key or server administration</td>
 </tr>
 </tbody>
 </table>
-<p>Redis and Valkey ACL users are saved to <code dir="auto">/data/users.acl</code> with <code dir="auto">ACL SAVE</code>, so
-they survive service restarts. Meilisearch’s master key stays with the
-<code dir="auto">meilisearch</code> service; dependent apps receive per-app API keys and cannot
+<p>Earlier versions included a shared <code dir="auto">redis</code> service. Current stores use
+Valkey for all Redis-protocol apps; after upgrading, reinstall affected apps
+and remove the old <code dir="auto">redis</code> app when it is no longer needed.</p>
+<p>Valkey ACL users are saved to <code dir="auto">/data/users.acl</code> with <code dir="auto">ACL SAVE</code>, so they
+survive service restarts. Valkey runs 64 logical databases (DB 0 is reserved);
+each app receives persisted database IDs, an ACL restricted with <code dir="auto">db=</code>, and
+only the Pub/Sub channels it needs. Meilisearch’s master key stays with the
+<code dir="auto">meilisearch</code> service; dependent apps receive per-app API keys restricted to
+the exact indexes and actions declared by their store manifest, and cannot
 manage Meilisearch keys, dumps, snapshots or network settings. All indexes live
-in the single shared Meilisearch instance.</p>
+in the single shared Meilisearch instance. Karakeep’s optional vector store is
+disabled (<code dir="auto">MEILI_VECTOR_ADDR=""</code>) because index-scoped keys cannot call the
+global <code dir="auto">/version</code> endpoint; full-text search uses its <code dir="auto">bookmarks</code> index.</p>
+<p>PostgreSQL extensions are restricted to the vetted allowlist in
+<code dir="auto">internal/dbservice</code> (<code dir="auto">cube</code>, <code dir="auto">earthdistance</code>, <code dir="auto">pg_trgm</code>, <code dir="auto">unaccent</code>,
+<code dir="auto">uuid-ossp</code>, <code dir="auto">vector</code>). Dependencies are installed in order without <code dir="auto">CASCADE</code>.
+Shared service images must come from their exact allowlisted repositories;
+another registry or repository using the same basename is rejected.</p>
 <div class="sl-heading-wrapper level-h2"><h2 id="which-apps-use-shared-services">Which apps use shared services</h2><a class="sl-anchor-link" href="#which-apps-use-shared-services"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Which apps use shared services”</span></a></div>
 <ul>
 <li><strong>MariaDB:</strong> <code dir="auto">bookstack</code>, <code dir="auto">hedgedoc</code>, <code dir="auto">kimai</code>, <code dir="auto">lychee</code>, <code dir="auto">nextcloud</code>,
 <code dir="auto">phpmyadmin</code>, <code dir="auto">projectsend</code></li>
 <li><strong>PostgreSQL:</strong> <code dir="auto">immich</code>, <code dir="auto">linkwarden</code>, <code dir="auto">mastodon</code>, <code dir="auto">netbox</code>, <code dir="auto">planka</code></li>
 <li><strong>MongoDB:</strong> <code dir="auto">unifi-network-application</code>, <code dir="auto">your-spotify</code></li>
-<li><strong>Redis:</strong> <code dir="auto">mastodon</code>, <code dir="auto">netbox</code></li>
-<li><strong>Valkey:</strong> <code dir="auto">immich</code>, <code dir="auto">manyfold</code></li>
+<li><strong>Valkey:</strong> <code dir="auto">immich</code>, <code dir="auto">manyfold</code>, <code dir="auto">mastodon</code>, <code dir="auto">netbox</code></li>
 <li><strong>Meilisearch:</strong> <code dir="auto">karakeep</code>, <code dir="auto">linkwarden</code></li>
 </ul>
 <p>Apps that keep SQLite as their default database are not wired to a shared
@@ -140,7 +146,7 @@ with shared Valkey.</p>
 isolated Podman network (<code dir="auto">podme-&lt;app&gt;</code>, option <code dir="auto">isolate=strict</code>). A shared
 service stays a single pod and is attached only to the isolated networks of the
 apps that require it, with a DNS alias on each: <code dir="auto">mariadb:3306</code>, <code dir="auto">postgres:5432</code>,
-<code dir="auto">mongo:27017</code>, <code dir="auto">redis:6379</code>, <code dir="auto">valkey:6379</code> and <code dir="auto">meilisearch:7700</code>. An app cannot
+<code dir="auto">mongo:27017</code>, <code dir="auto">valkey:6379</code> and <code dir="auto">meilisearch:7700</code>. An app cannot
 reach another app or a shared service it does not require.</p>
 <p>Apps from older versions stay on the legacy shared <code dir="auto">podme</code> network and keep
 working. Reinstalling such an app (<code dir="auto">podmecli install &lt;app&gt;</code>) or changing its

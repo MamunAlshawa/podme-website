@@ -62,8 +62,13 @@ compatibility before 1.0. Do not use them in production.</p></div></aside>
 pinned <a href="https://www.linuxserver.io/">linuxserver.io</a> image tag by default;
 official upstream apps may set an explicit registry-qualified <code dir="auto">image:</code> and
 <code dir="auto">upstream:</code> metadata. <code dir="auto">podmecli store gen</code> renders the compose file,
-<code dir="auto">podme-app.json</code>, and <code dir="auto">icon.png</code>. Hand-edit the manifest and rerun the command
-rather than editing generated files.</p>
+<code dir="auto">podme-app.json</code>, and <code dir="auto">icon.png</code> (compose is marshalled from typed YAML, never
+string-formatted). Every scalar is validated as single-line text without
+control characters or Unicode line/paragraph separators, and moving tags such
+as <code dir="auto">latest</code>, <code dir="auto">latest-*</code>, <code dir="auto">main</code>, <code dir="auto">nightly</code> and similar are rejected. Hand-edit
+the manifest and rerun the command rather than editing generated files.
+<code dir="auto">podmecli update</code> reruns the full validation against the refreshed checkout and
+refuses a store whose generated files do not match the catalogue.</p>
 <div class="sl-heading-wrapper level-h2"><h2 id="generating-an-app">Generating an app</h2><a class="sl-anchor-link" href="#generating-an-app"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Generating an app”</span></a></div>
 <p>Requirements:</p>
 <ul>
@@ -107,7 +112,7 @@ hand-written in the manifest.</p>
 </tr>
 <tr>
 <td><code dir="auto">--icons</code></td>
-<td>Download <code dir="auto">icon.png</code> from the manifest logo URLs</td>
+<td>Download <code dir="auto">icon.png</code> from public HTTPS logo URLs (SSRF-blocked, PNG signature and size checked)</td>
 </tr>
 </tbody>
 </table>
@@ -117,6 +122,12 @@ are not part of the store.</p>
 <div class="sl-heading-wrapper level-h2"><h2 id="regenerating-the-catalogue">Regenerating the catalogue</h2><a class="sl-anchor-link" href="#regenerating-the-catalogue"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Regenerating the catalogue”</span></a></div>
 <p>Maintainers regenerate everything after a manifest edit:</p>
 <div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="sh"><code><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">podmecli</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">store</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">gen</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">--store</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">../PodmeStore</span></div></div><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">podmecli</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">store</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">gen</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">--store</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">../PodmeStore</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">--check</span><span style="--0:#D6DEEB;--1:#403F53">   </span><span style="--0:#919F9F;--1:#5F636F"># CI form, exit 1 on drift</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="podmecli store gen --store ../PodmeStorepodmecli store gen --store ../PodmeStore --check   # CI form, exit 1 on drift"><div></div></button></div></figure></div>
+<p>The validator rejects duplicate app/helper container names and volumes
+catalog-wide (including Caddy infrastructure names), reserved names such as
+<code dir="auto">podme-caddy</code>, invalid tags, wrong shared-service repositories, duplicate
+Meilisearch indexes, non-allowlisted Postgres extensions and out-of-range or
+reserved ports. Runtime rejects a rendered compose that contains anything
+outside the generated allowlist.</p>
 <p>Generated <code dir="auto">Env</code> metadata sets <code dir="auto">PUID</code>/<code dir="auto">PGID</code> to <code dir="auto">1000</code>, the linuxserver.io
 default. PHP images refuse to run their pool as root, so <code dir="auto">0</code> breaks heimdall,
 lychee, and the whole php-fpm family. Files in <code dir="auto">podme-</code> volumes are owned by a
@@ -215,27 +226,32 @@ so the second app fails when its container starts.</p>
 <div class="sl-heading-wrapper level-h2"><h2 id="podman-composeyml"><code dir="auto">podman-compose.yml</code></h2><a class="sl-anchor-link" href="#podman-composeyml"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “podman-compose.yml”</span></a></div>
 <ul>
 <li>
-<p>The file name is fixed.</p>
+<p>The file name is fixed, and generated compose is allowed only these
+top-level keys: <code dir="auto">name</code>, <code dir="auto">services</code>, <code dir="auto">volumes</code>. Each service may contain only
+<code dir="auto">image</code>, <code dir="auto">container_name</code>, <code dir="auto">restart</code>, <code dir="auto">environment</code>, <code dir="auto">command</code>, <code dir="auto">ports</code>,
+<code dir="auto">volumes</code>, and <code dir="auto">init</code> (helpers). Image values must match the metadata’s
+pinned image/helper list; environment keys must match the manifest’s exact
+set; top-level volumes must be empty declared <code dir="auto">podme-</code> volumes. Directives
+such as <code dir="auto">privileged</code>, <code dir="auto">cap_add</code>, <code dir="auto">devices</code>, <code dir="auto">pid</code>, <code dir="auto">ipc</code>, host
+<code dir="auto">network_mode</code>, <code dir="auto">depends_on</code>, <code dir="auto">healthcheck</code>, <code dir="auto">build</code>, external volumes and
+undeclared host binds are rejected before <code dir="auto">podlet</code> runs.</p>
 </li>
 <li>
-<p>Every image must be registry-qualified (<code dir="auto">docker.io/library/...</code>). Rootless
-podman cannot prompt for a short name, so a bare <code dir="auto">mysql:8.0</code> aborts <code dir="auto">start</code>.</p>
+<p>Every image must be registry-qualified (<code dir="auto">docker.io/library/...</code>) and use a
+pinned immutable tag or digest. Rootless podman cannot prompt for a short
+name, so a bare <code dir="auto">mysql:8.0</code> aborts <code dir="auto">start</code>.</p>
 </li>
 <li>
-<p>Publish exactly one host port, make it equal to <code dir="auto">Port</code>, and bind it to
-loopback: only the proxy dials it, and the proxy shares the host network.
-Shared service apps (<code dir="auto">noRoute: true</code>) publish no ports; Podme keeps each
-shared service as one pod and attaches it to the isolated networks of the
-apps that declare <code dir="auto">requires</code>, where they reach it by DNS alias at its
-container ports.</p>
+<p>Publish exactly one host port at most, make it equal to <code dir="auto">Port</code>, and bind it
+to <code dir="auto">127.0.0.1</code>: only the proxy dials it. Shared service apps (<code dir="auto">noRoute: true</code>)
+publish no ports; Podme keeps each shared service as one pod and attaches it
+to the isolated networks of the apps that declare <code dir="auto">requires</code>, where they
+reach it by DNS alias at its container ports.</p>
 <div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="yaml"><code><div class="ec-line"><div class="code"><span style="--0:#7FDBCA;--1:#111111">services</span><span style="--0:#D6DEEB;--1:#403F53">:</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#111111">web</span><span style="--0:#D6DEEB;--1:#403F53">:</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#111111">image</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#ECC48D;--1:#3B61B0">docker.io/library/nginx:alpine</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#111111">ports</span><span style="--0:#D6DEEB;--1:#403F53">:</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#D6DEEB;--1:#403F53">      </span></span><span style="--0:#D6DEEB;--1:#403F53">- </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#ECC48D;--1:#984E4D">127.0.0.1:8080:80</span><span style="--0:#D9F5DD;--1:#111111">"</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="services:  web:    image: docker.io/library/nginx:alpine    ports:      - &quot;127.0.0.1:8080:80&quot;"><div></div></button></div></figure></div>
 </li>
 <li>
-<p>Set <code dir="auto">restart:</code>; <code dir="auto">podlet</code> turns it into <code dir="auto">Restart=always</code>.</p>
-</li>
-<li>
-<p><code dir="auto">depends_on</code> becomes <code dir="auto">Requires=</code> plus <code dir="auto">After=</code> in the generated units, so
-start order is respected.</p>
+<p>Set <code dir="auto">restart: unless-stopped</code>; Podme validates the exact value and <code dir="auto">podlet</code>
+turns it into a service restart policy.</p>
 </li>
 <li>
 <p>Apps start at boot. The generated units carry <code dir="auto">[Install] WantedBy=default.target</code>, applied by the Quadlet generator.</p>
@@ -254,7 +270,7 @@ for a shared service with the networks of the apps that require it plus
 <code dir="auto">NetworkAlias=&lt;service&gt;</code>. Podlet’s own <code dir="auto">--pod</code> network output attaches
 networks to containers, which does not configure the pod’s network namespace.</li>
 <li>An app whose manifest uses <code dir="auto">requires</code> for a shared service resolves the
-service’s app name (<code dir="auto">mariadb</code>, <code dir="auto">postgres</code>, <code dir="auto">mongo</code>, <code dir="auto">redis</code>, <code dir="auto">valkey</code>,
+service’s app name (<code dir="auto">mariadb</code>, <code dir="auto">postgres</code>, <code dir="auto">mongo</code>, <code dir="auto">valkey</code>,
 <code dir="auto">meilisearch</code>) on its container port on its own network. The service pod is
 attached live to that network with the alias; it is never restarted just to
 add an app. A shared service with no dependent apps stays on the legacy
@@ -262,13 +278,10 @@ add an app. A shared service with no dependent apps stays on the legacy
 it. Legacy apps that have not been reinstalled stay on <code dir="auto">podme</code> too and remain
 reachable only by other legacy apps; strict networks block traffic both ways.</li>
 </ul>
-<p>Apps that must own host ports use <code dir="auto">network_mode: host</code> instead. They are
-installed as plain containers, publish nothing, and still declare <code dir="auto">Port</code>:</p>
-<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="yaml"><code><div class="ec-line"><div class="code"><span style="--0:#7FDBCA;--1:#111111">services</span><span style="--0:#D6DEEB;--1:#403F53">:</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#111111">server</span><span style="--0:#D6DEEB;--1:#403F53">:</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#111111">image</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#ECC48D;--1:#3B61B0">docker.io/example/server:1</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#111111">network_mode</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#ECC48D;--1:#3B61B0">host</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="services:  server:    image: docker.io/example/server:1    network_mode: host"><div></div></button></div></figure></div>
-<p>Such an app is reachable on its declared port, but also bound on the host’s
-public interfaces. Only do this when the app needs raw host networking. A
-host-network app cannot join Podman networks and is rejected if it declares a
-shared-service dependency.</p>
+<p>Store apps run in pods on their isolated Podman network; generated store
+compose does not use <code dir="auto">network_mode: host</code> and the runtime compose allowlist
+rejects it. Publish the service on <code dir="auto">127.0.0.1:&lt;Port&gt;</code> and let Caddy proxy it
+instead.</p>
 <div class="sl-heading-wrapper level-h3"><h3 id="host-folders">Host folders</h3><a class="sl-anchor-link" href="#host-folders"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Host folders”</span></a></div>
 <p>Declare the folders a user must supply in the manifest; <code dir="auto">store gen</code> copies
 them into <code dir="auto">podme-app.json</code> as <code dir="auto">Mounts</code>:</p>
@@ -276,14 +289,20 @@ them into <code dir="auto">podme-app.json</code> as <code dir="auto">Mounts</cod
 <p>A target cannot collide with a named volume. Required slots are created
 automatically under <code dir="auto">~/Podme/&lt;app&gt;/&lt;slug&gt;</code> when the user gives no path, so
 <code dir="auto">podmecli install jellyfin</code> works with no flags; <code dir="auto">--mount /home/you/media</code> or
-<code dir="auto">--mount /host:/target</code> overrides a slot. Podme injects the bind into the cache
+<code dir="auto">--mount /host:/target</code> overrides a slot. Saved/restored mounts must be clean
+absolute paths without <code dir="auto">:</code>, control/Unicode separator characters, <code dir="auto">/</code>, system
+directories, the home root, <code dir="auto">.ssh</code>/config/container/Podme state directories,
+and must target a slot the app declares. Podme injects the bind into the cache
 compose with SELinux <code dir="auto">:z</code> and stores the choice in
 <code dir="auto">~/.config/podme/apps/&lt;app&gt;.json</code>.</p>
 <div class="sl-heading-wrapper level-h3"><h3 id="volumes">Volumes</h3><a class="sl-anchor-link" href="#volumes"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Volumes”</span></a></div>
-<p>Name every volume <code dir="auto">podme-&lt;app&gt;</code> or <code dir="auto">podme-&lt;app&gt;-&lt;service&gt;</code>:</p>
-<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="yaml"><code><div class="ec-line"><div class="code"><span style="--0:#7FDBCA;--1:#111111">volumes</span><span style="--0:#D6DEEB;--1:#403F53">:</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#D6DEEB;--1:#403F53">  </span></span><span style="--0:#D6DEEB;--1:#403F53">- </span><span style="--0:#ECC48D;--1:#3B61B0">podme-myapp:/var/lib/myapp</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#D6DEEB;--1:#403F53">  </span></span><span style="--0:#D6DEEB;--1:#403F53">- </span><span style="--0:#ECC48D;--1:#3B61B0">podme-myapp-db:/var/lib/mysql</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="volumes:  - podme-myapp:/var/lib/myapp  - podme-myapp-db:/var/lib/mysql"><div></div></button></div></figure></div>
-<p><code dir="auto">podmecli remove &lt;app&gt; --all</code> and <code dir="auto">podmecli purge</code> match that prefix. A volume
-with any other name survives removal and stays behind.</p>
+<p>Generated named volumes are <code dir="auto">podme-&lt;app&gt;-&lt;slug&gt;</code> (helpers:
+<code dir="auto">podme-&lt;app&gt;-&lt;helper&gt;-&lt;slug&gt;</code>). Generated volume names, helper container names
+and app container names must be unique catalog-wide and cannot collide with
+<code dir="auto">podme-caddy</code> infrastructure; <code dir="auto">store gen</code> rejects collisions rather than
+renaming, and <code dir="auto">registerApp</code> rechecks installed apps’ volumes at runtime.
+<code dir="auto">podmecli remove &lt;app&gt; --all</code> and <code dir="auto">podmecli purge</code> use exact volume ownership
+parsed from the compose file, never prefix matching.</p>
 <div class="sl-heading-wrapper level-h3"><h3 id="environment-and-domain">Environment and <code dir="auto">${DOMAIN}</code></h3><a class="sl-anchor-link" href="#environment-and-domain"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Environment and ${DOMAIN}”</span></a></div>
 <ul>
 <li><code dir="auto">${DOMAIN}</code> is replaced with the configured domain. That is the only built-in
@@ -292,8 +311,9 @@ placeholder.</li>
 <code dir="auto">install</code> fails and lists the missing names.</li>
 <li>Unbraced <code dir="auto">$VAR</code> is not substituted. Use <code dir="auto">${VAR}</code>.</li>
 <li>Any <code dir="auto">${...}</code> left after substitution aborts the install.</li>
-<li>Values from <code dir="auto">Env</code> are inserted verbatim into the YAML. Keep them free of
-quotes, spaces, and <code dir="auto">#</code>.</li>
+<li><code dir="auto">${VAR}</code> placeholders are resolved on parsed YAML scalar nodes before the
+compose is re-marshalled and validated; values are single-line/control-free
+and cannot break out of YAML scalars.</li>
 <li>The store is public: never put secrets in <code dir="auto">Env</code> that a user should not read.</li>
 <li>Values starting with <code dir="auto">@</code> are resolved at install and saved per app:
 <code dir="auto">@generate:base64-32</code>, <code dir="auto">@generate:base64-raw-32</code>, <code dir="auto">@generate:base32</code>,
@@ -301,10 +321,10 @@ quotes, spaces, and <code dir="auto">#</code>.</li>
 <code dir="auto">@generate:password</code>, <code dir="auto">@domain</code> (the app host), <code dir="auto">@url</code> (scheme + app host),
 and <code dir="auto">@url/&lt;path&gt;</code> to append a public URL path.</li>
 <li><code dir="auto">@stack:&lt;service&gt;.&lt;field&gt;</code> wires an app to one of the shared services:
-<code dir="auto">mariadb</code>, <code dir="auto">postgres</code>, <code dir="auto">mongo</code>, <code dir="auto">redis</code>, <code dir="auto">valkey</code>, <code dir="auto">meilisearch</code>. Fields are
-<code dir="auto">host|port|database|user|password|url</code>; <code dir="auto">authsource</code> is also valid for
-<code dir="auto">mongo</code> (<code dir="auto">admin</code>). <code dir="auto">store gen</code> detects the services in <code dir="auto">podme-app.json</code> as
-<code dir="auto">Requires</code>.</li>
+<code dir="auto">mariadb</code>, <code dir="auto">postgres</code>, <code dir="auto">mongo</code>, <code dir="auto">valkey</code>, <code dir="auto">meilisearch</code>. Fields are
+<code dir="auto">host|port|database|database2|user|password|url</code>; <code dir="auto">database2</code> is Valkey-only
+and <code dir="auto">authsource</code> is valid for <code dir="auto">mongo</code> (<code dir="auto">admin</code>). <code dir="auto">store gen</code> detects the
+services in <code dir="auto">podme-app.json</code> as <code dir="auto">Requires</code>.</li>
 <li>Follow the official upstream compose file by default: include every service
 it runs by default instead of treating a service as optional to simplify the
 integration. Internal helper containers (for example
@@ -314,25 +334,31 @@ manifest’s <code dir="auto">helpers:</code> list with a pinned registry-qualif
 optional <code dir="auto">command</code>, <code dir="auto">init</code>, and <code dir="auto">volumePaths</code>; the generator renders them as
 extra compose services in the app pod with no route or published port.
 Siblings talk over <code dir="auto">127.0.0.1</code> because the pod shares one network namespace.</li>
-<li>PostgreSQL extensions needed by an app go in <code dir="auto">postgresExtensions:</code> (names
-matching <code dir="auto">[a-z0-9][a-z0-9_-]*</code>) and require a <code dir="auto">@stack:postgres</code> token. The
-shared postgres provisioner installs or upgrades them as the postgres
-superuser in the app database before start, so extensions that require
-superuser (<code dir="auto">vector</code>, <code dir="auto">earthdistance</code>, …) work without granting the app
-role elevated privileges.</li>
-<li>There is only one shared app per service in the store. Do not give an app
-its own database or search server image (<code dir="auto">mariadb</code>, <code dir="auto">mysql</code>, <code dir="auto">postgres</code>,
-<code dir="auto">mongo</code>, <code dir="auto">redis</code>, <code dir="auto">valkey</code>, <code dir="auto">meilisearch</code>) or shared data volume
+<li>PostgreSQL extensions needed by an app go in <code dir="auto">postgresExtensions:</code> and
+require a <code dir="auto">@stack:postgres</code> token. Only the vetted allowlist (<code dir="auto">cube</code>,
+<code dir="auto">earthdistance</code>, <code dir="auto">pg_trgm</code>, <code dir="auto">unaccent</code>, <code dir="auto">uuid-ossp</code>, <code dir="auto">vector</code>) is accepted by
+storegen and the runtime; dependencies are ordered and installed without
+<code dir="auto">CASCADE</code> as the postgres superuser in the app database before start.</li>
+<li>There is only one shared app per service in the store (MariaDB, PostgreSQL,
+MongoDB, Valkey and Meilisearch). Do not give an app its own database or
+search server image (<code dir="auto">mariadb</code>, <code dir="auto">mysql</code>, <code dir="auto">postgres</code>, <code dir="auto">mongo</code>, <code dir="auto">redis</code>, <code dir="auto">valkey</code>, <code dir="auto">meilisearch</code>) or shared data volume
 (<code dir="auto">/var/lib/mysql</code>, <code dir="auto">/var/lib/mariadb</code>, <code dir="auto">/var/lib/postgresql</code>,
 <code dir="auto">/var/lib/redis</code>, <code dir="auto">/var/lib/valkey</code>, <code dir="auto">/data/db</code>, <code dir="auto">/meili_data</code>); <code dir="auto">store gen</code>
 rejects that. Every database-dependent app uses <code dir="auto">@stack:</code> tokens and gets its
 own app-specific database, user and generated password inside the one
 service. MySQL is not a shared service: MySQL-protocol apps use MariaDB.
-Meilisearch keeps one generated master key on its service config; dependent
-apps receive a per-app API key created by the shared provisioner, with
-index/document/settings access but without key or server administration.
-<code dir="auto">internal/dbservice</code> holds this shared-service list, allowed images and
-rejected data paths used by the validator.</li>
+Meilisearch keeps one generated master key on its service config; an app
+using Meilisearch must declare <code dir="auto">meilisearch: {indexes, actions}</code> in the
+manifest. Index names must be unique across the store and only index-scoped
+actions from the shared allowlist are permitted. The provisioner creates a
+per-app API key restricted to those exact indexes/actions and never falls
+back to <code dir="auto">["*"]</code>. Karakeep sets <code dir="auto">MEILI_VECTOR_ADDR: ""</code> to disable its
+optional vector store, since index-scoped keys cannot call the global
+<code dir="auto">/version</code> endpoint; full-text search uses its <code dir="auto">bookmarks</code> index.
+<code dir="auto">internal/dbservice</code> holds the shared-service list, exact allowed
+repositories, extension allowlist and rejected data paths used by the
+validator. Generated volume names must also be unique across all apps and
+helpers; <code dir="auto">store gen</code> rejects collisions rather than renaming volumes.</li>
 <li>Optional user settings use <code dir="auto">envFields:</code> in the manifest. Only optional plain
 variables are listed; their default comes from <code dir="auto">env:</code>. Every field renders as
 a plain text input in the web UI and can be set with CLI <code dir="auto">--env KEY=value</code>
@@ -363,21 +389,27 @@ policy or the official compose requires the service.</li>
 https (ghost does ship that today, which produces http links); prefer relative
 URLs.</p>
 <div class="sl-heading-wrapper level-h3"><h3 id="unsupported-compose-features">Unsupported compose features</h3><a class="sl-anchor-link" href="#unsupported-compose-features"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Unsupported compose features”</span></a></div>
-<p><code dir="auto">podlet compose</code> rejects these, and the install fails with its message:</p>
+<p><code dir="auto">podlet compose</code> rejects these, and Podme’s runtime compose validation rejects
+anything outside the generated allowlist before <code dir="auto">podlet</code> runs:</p>
 <ul>
 <li><code dir="auto">build</code>, <code dir="auto">deploy</code>, <code dir="auto">profiles</code>, <code dir="auto">extends</code>, <code dir="auto">configs</code>, <code dir="auto">links</code></li>
-<li><code dir="auto">secrets</code> unless external</li>
-<li>external networks and volumes</li>
-<li><code dir="auto">privileged</code> and logging options</li>
+<li><code dir="auto">secrets</code>, external networks and volumes</li>
+<li><code dir="auto">privileged</code>, <code dir="auto">cap_add</code>, <code dir="auto">devices</code>, <code dir="auto">pid</code>, <code dir="auto">ipc</code>, host <code dir="auto">network_mode</code>, and
+logging options</li>
+<li>undeclared services, extra images, extra environment keys, host binds, or
+any service/top-level field not listed above (including <code dir="auto">depends_on</code> and
+<code dir="auto">healthcheck</code>, which storegen does not generate)</li>
 </ul>
-<p>Keep apps to plain services, images, ports, volumes, environment, <code dir="auto">command</code>,
-<code dir="auto">depends_on</code>, <code dir="auto">healthcheck</code>, and <code dir="auto">restart</code>.</p>
+<p>Keep apps to the generated services, images, loopback ports, named volumes,
+environment, <code dir="auto">command</code>, <code dir="auto">init</code>, and <code dir="auto">restart: unless-stopped</code>.</p>
 <div class="sl-heading-wrapper level-h3"><h3 id="icons">Icons</h3><a class="sl-anchor-link" href="#icons"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Icons”</span></a></div>
-<p><code dir="auto">icon.png</code> (downloaded by <code dir="auto">store gen --icons</code>) is optional. Only PNG icons are
-served at <code dir="auto">/api/apps/&lt;app&gt;/icon</code>; SVG icons are rejected so store content cannot
-run script on the UI origin. The icon is shown in the store and installed lists;
-without one the UI draws a generic package icon. Keep it self-contained: the UI
-must work offline, so no external references.</p>
+<p><code dir="auto">icon.png</code> (downloaded by <code dir="auto">store gen --icons</code>) is optional. Icon downloads
+must be public HTTPS PNGs within the size cap (private/loopback redirects are
+blocked; non-PNG responses are skipped), and only signature-checked PNG icons
+are served at <code dir="auto">/api/apps/&lt;app&gt;/icon</code>; SVG and non-PNG icons return 404 and the
+UI falls back to a generic package icon. The icon is shown in the store and
+installed lists. Keep notes self-contained: app notes are sanitized and reject
+forms, inputs, buttons, scripts, styles, iframes and event/style attributes.</p>
 <div class="sl-heading-wrapper level-h2"><h2 id="test-it">Test it</h2><a class="sl-anchor-link" href="#test-it"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Test it”</span></a></div>
 <div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="sh"><code><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">podmecli</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">update</span><span style="--0:#D6DEEB;--1:#403F53">                 </span><span style="--0:#919F9F;--1:#5F636F"># fetch the store</span></div></div><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">podmecli</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">apps</span><span style="--0:#D6DEEB;--1:#403F53">                   </span><span style="--0:#919F9F;--1:#5F636F"># confirm the new app appears</span></div></div><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">podmecli</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">install</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">myapp</span></div></div><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">podmecli</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">start</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">myapp</span></div></div><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">podmecli</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">status</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">myapp</span></div></div><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">curl</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">-k</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">https://myapp.&lt;domain&gt;/</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="podmecli update                 # fetch the storepodmecli apps                   # confirm the new app appearspodmecli install myapppodmecli start myapppodmecli status myappcurl -k https://myapp.<domain>/"><div></div></button></div></figure></div>
 <p>Useful while debugging:</p>
