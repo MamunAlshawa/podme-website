@@ -685,7 +685,8 @@ declared fields reset to their manifest defaults.
   12  ◆ --all
       ├─ no → skip
       └─ yes
-         ├─ $ podman volume ls --format {{.Name}}  | grep "podme-<app>-"   ⚠
+         ├─ exact top-level volumes from cached/rendered compose          ⚠
+         ├─ $ podman volume ls --format {{.Name}} (match exact names)     ⚠
          └─ $ podman volume rm <name>  (each one)                          ⚠
    ✔ "<app> uninstalled successfully."
 
@@ -802,7 +803,13 @@ declared fields reset to their manifest defaults.
  source: cmd/ → store.PurgeVolumes()   (podman.go)
 ════════════════════════════════════════════════════════════════════════════
 
-  1  purgeAppNetworks(ctx)             network.go · podman.go
+  1  stop installed app units          podman.go · lifecycle.go
+     └─ $ systemctl --user stop <units>  (prevents Restart=always from
+        recreating stopped containers and volumes while purge runs)    ⚠
+  2  if full purge: $ systemctl --user stop podme-caddy.service        ⚠
+     └─ web API defers this and caddy volume removal until after its 204
+        response is flushed; CLI runs it synchronously
+  3  purgeAppNetworks(ctx)             network.go · podman.go
      ├─ for each shared service pod: apply only podme.network as its anchor
      │  (patch .pod unit, live-connect podme and live-disconnect per-app
      │  networks by infra label; no service restart)                    ⚠
@@ -812,21 +819,23 @@ declared fields reset to their manifest defaults.
      │    unit; $ podman network rm podme-<app>                         ⚠
      ├─ $ systemctl --user daemon-reload                               ⚠
      └─ legacy network/unit podme.network are left in place
-  2  listVolumes(ctx, "podme-")        podman.go
+  4  listVolumes(ctx, "podme-")        podman.go
      └─ $ podman volume ls --format {{.Name}}          (30 s)     ⚠
         └─ filter out names not starting with "podme-"
-  3  for each volume
-     └─ $ podman volume rm <name>                     (30 s)     ⚠
+  5  for each volume (all in CLI; web API skips caddy until after response)
+     └─ $ podman volume rm --force <name>             (30 s)     ⚠
    ✔ "All Podme volumes and app networks purged."
 
   ℹ NO UNDO. Deletes all `podme-*` volumes; apps use the `podme-<app>-*`
     naming (including caddy: podme-caddy-data, podme-caddy-config). It also
     deletes every per-app Podman network and its `.network` unit after
-    detaching shared services; the legacy `podme` network/unit stay. App pods,
-    container units and caddy routes STAY in place, so installed pods that used
-    a deleted per-app network must be reinstalled before they can start again;
-    container data is lost.
-  ℹ Network errors are collected with volume errors and surfaced together.
+    detaching shared services; the legacy `podme` network/unit stay. App
+    configs, container units and caddy routes STAY in place, but apps must be
+    reinstalled and `podmecli setup` run before the proxy works again; container
+    data is lost. A web API purge flushes its 204 response before stopping
+    Caddy and removing its volumes, so the UI gets its success toast first.
+  ℹ Stop and network errors are collected with volume errors and surfaced
+    together.
   ℹ Run `podmecli backup export` first.
 ```
 
@@ -1486,9 +1495,10 @@ Because `volumePrefix = "podme-"` (paths.go), `podme-caddy-data` and
 `podme-<app>-` → does not match `podme-caddy`, **this path is safe**) and
 `purge` (podman.go, broad `podme-` prefix → **this path deletes caddy
 too**) and also detaches shared services before removing every per-app
-network/unit (the legacy `podme` network stays). After `purge`,
-`podme-caddy.container` and the routes stay in place, but
-the proxy has lost its own state; `podmecli setup` must be run again.
+network/unit (the legacy `podme` network stays). After `purge`, all installed
+app units and Caddy are stopped, every `podme-*` volume is removed (including
+Caddy's), and app configs/units/routes stay in place; apps must be reinstalled
+and `podmecli setup` must be run again before the proxy works.
 
 #### 4. `setup` did not validate the domain  →  FIXED
 
@@ -1755,20 +1765,20 @@ docs: usage.mdx "Report a problem"       steps, report command, log commands
  source: .github/workflows/release.yml
 ════════════════════════════════════════════════════════════════════════════
 
-  1  push tag v* → release workflow; main/PR pushes run ci.yml
-  2  checkout tag with read-only token; require v<VERSION> == justfile VERSION
-  3  Go 1.27 / Bun 1.5.0 / just 1.60.0; govulncheck + bun audit; store drift
-     check against refreshed PodmeOfficialRepository; gofmt, go vet,
-     bash -n install.sh
-  4  just package → static zip + sha256; verify checksum and binary version
-  5  upload release-assets artifact → separate contents:write publish job
-  6  existing published release → refuse to modify; existing draft → delete and
-     recreate (never reuse stale/malicious draft assets)
-  7  create draft GitHub release (normal release, never prerelease), upload zip
-     + sha256, require exact expected asset-name set, download remote zip and
-     checksum and compare both to local artifacts + sha256sum -c, then publish
+  1  push tag v* → release workflow (remote main has no push/PR CI workflow)
+  2  build job: checkout tag with read-only token; require the tag points at
+     HEAD and v<VERSION> == justfile VERSION
+  3  Go 1.27 / Bun 1.5.0 / just 1.60.0; gofmt; go vet; bash -n install.sh;
+     just package → static zip + sha256; verify checksum and binary version
+  4  upload release-assets artifact → separate contents:write publish job
+  5  existing release:
+     ├─ draft → upload any missing zip/sha256, verify exact asset set, publish
+     └─ published → verify exact asset set and remote checksum matches local
+  6  no release → create draft normal release (not prerelease) with generated
+     notes and zip + sha256, verify asset names, then publish
 
-  ℹ CI (ci.yml) runs gofmt/vet/lint, vuln/JS audits, store drift, and package
-    on main pushes and pull requests.
+  ℹ Before tagging run just check, just lint, govulncheck and bun audit
+    manually; the current workflow runs gofmt/vet, install.sh syntax, package,
+    checksum/version verification, and release asset checks.
 ```
 

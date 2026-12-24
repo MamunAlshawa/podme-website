@@ -78,3 +78,7 @@ cd web && bun run dev                # UI on 127.0.0.1:3000, /api proxied
 tag. The release workflow validates the tag and `VERSION`, runs checks and
 `just package`, verifies the checksum and stamped binary version, and publishes a
 normal GitHub release with `podme-linux-amd64.zip` and its `.sha256` file.
+
+Remote `main` currently has no push/PR CI workflow. Before tagging, run
+`just check`, `just lint`, `govulncheck ./...`, `bun audit`, and `just package`
+locally.

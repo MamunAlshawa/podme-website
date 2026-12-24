@@ -146,8 +146,8 @@ export const tr: Dict = {
     ]
   },
   "store": {
-    "title": "Tek mağaza, 190 uygulama",
-    "leadHtml": "Resmi mağazada <strong>190 kendi barındırılan uygulama</strong> bulunur. Çoğu LinuxServer.io imajı kullanır; Immich, Karakeep ve Linkwarden gibi uygulamalar resmi üst kaynak imajlarını kullanır.",
+    "title": "Tek mağaza, 189 uygulama",
+    "leadHtml": "Resmi mağazada <strong>189 kendi barındırılan uygulama</strong> bulunur. Çoğu LinuxServer.io imajı kullanır; Immich, Karakeep ve Linkwarden gibi uygulamalar resmi üst kaynak imajlarını kullanır.",
     "noteHtml": "<code>podmecli update</code> mağazayı yeniler. Çalışanları değiştiren tek komut <code>podmecli install</code>'dır; gereken ana klasörler varsayılan yollarla otomatik oluşturulur.",
     "appsLabel": "Mağazadan seçili uygulamalar",
     "apps": [
@@ -259,7 +259,7 @@ export const tr: Dict = {
       "Tek kullanıcı ve tek Linux makinesi: ev sunucusu, mini PC, VPS veya küçük ofis makinesi.",
       "Docker Compose'dan gelip rootless Podman üzerinde tek tıkla uygulama isteyenler.",
       "AlmaLinux 10.3, x86_64 ve Podman 6.1+.",
-      "Otomatik varsayılanlarla 190 uygulamalık seçilmiş bir mağaza."
+      "Otomatik varsayılanlarla 189 uygulamalık seçilmiş bir mağaza."
     ],
     "notTitle": "Kimler için değil",
     "not": [
@@ -272,7 +272,7 @@ export const tr: Dict = {
   "status": {
     "title": "Durum",
     "p1": "Podme erken pre-alfa aşamasındadır ve çok değişecektir; 1.0 öncesinde geriye dönük uyumluluk yoktur. Üretimde kullanmayın.",
-    "p2": "Şimdiden içerilenler: tek tıkla kurulum ve otomatik başlatma, rootless Podman 6.1+, otomatik Caddy yönlendirmesi ve HTTPS, AlmaLinux 10.3 kurulum betiği, 190 uygulamalık mağaza, yedekler, paylaşılan veritabanı servisleri, düzenlenebilir uygulama ayarları ve web arayüzü.",
+    "p2": "Şimdiden içerilenler: tek tıkla kurulum ve otomatik başlatma, rootless Podman 6.1+, otomatik Caddy yönlendirmesi ve HTTPS, AlmaLinux 10.3 kurulum betiği, 189 uygulamalık mağaza, yedekler, paylaşılan veritabanı servisleri, düzenlenebilir uygulama ayarları ve web arayüzü.",
     "cta": "GitHub'da README'yi okuyun"
   },
   "footer": {
@@ -291,7 +291,7 @@ export const tr: Dict = {
         "body": "Web arayüzünde bir uygulama seçin veya podmecli install çalıştırın. İndirilir, yapılandırılır ve otomatik başlatılır."
       },
       {
-        "title": "Tek mağazada 190 uygulama",
+        "title": "Tek mağazada 189 uygulama",
         "body": "Sabitlenmiş imajlar, simgeler, portlar ve ana klasörü kurallarıyla seçilmiş bir katalog."
       },
       {

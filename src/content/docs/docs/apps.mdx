@@ -83,8 +83,10 @@ TLS is always on. `podmecli config set-tls internal` uses Caddy's local CA;
 or `https` only overrides the scheme used in printed app URLs.
 
 Each app gets its own site file in `~/.config/podme/caddy/conf.d/<app>.caddy`.
-Podme reloads Caddy through a Unix socket inside the Caddy container. If Caddy
-rejects a new configuration, the previous site file is restored. Caddy strips
+Podme reloads a running Caddy through a Unix socket inside its container, even
+for domain, bind or TLS changes; it restarts the container only when Caddy is
+down or its own compose/unit definition changed. If Caddy rejects a new
+configuration, the previous site file is restored. Caddy strips
 `Server`, `X-Powered-By` and `Alt-Svc` headers and overwrites client IP headers
 with loopback so apps see consistent forwarded headers.
 
@@ -145,7 +147,13 @@ podmecli uninstall <app> --all     # also remove that app's own volumes
 compose file. Shared service volumes, other apps' databases and host folders
 remain untouched. The app cache, systemd units, its isolated network and the
 Caddy site are removed; shared services are detached from that network first.
+Saved app settings in `~/.config/podme/apps/<app>.json` stay for a later
+reinstall; delete that file for a clean install.
 
-`podmecli purge` deletes all `podme-*` volumes and every per-app network and
-network unit (detaching shared services first). The legacy shared `podme`
-network is left in place. This is irreversible.
+`podmecli purge` stops every installed app and the proxy, deletes all
+`podme-*` volumes (including Caddy's data), and removes every per-app network
+and network unit after detaching shared services. App settings, units and
+Caddy routes stay in place, but apps must be reinstalled and `podmecli setup`
+must be run before the proxy works again. The legacy shared `podme` network is
+left in place. From the web UI, purge reports success just before the proxy
+stops. This is irreversible.

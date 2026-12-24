@@ -144,8 +144,8 @@ export const en = {
     ]
   },
   "store": {
-    "title": "One store, 190 apps",
-    "leadHtml": "The official store lists <strong>190 self-hosted apps</strong>. Most use LinuxServer.io images; apps such as Immich, Karakeep and Linkwarden use official upstream images.",
+    "title": "One store, 189 apps",
+    "leadHtml": "The official store lists <strong>189 self-hosted apps</strong>. Most use LinuxServer.io images; apps such as Immich, Karakeep and Linkwarden use official upstream images.",
     "noteHtml": "<code>podmecli update</code> refreshes the store. <code>podmecli install</code> is the only command that changes what runs; required host folders get default paths and are created automatically.",
     "appsLabel": "Selected apps from the store",
     "apps": [
@@ -257,7 +257,7 @@ export const en = {
       "One user and one Linux host: a home server, mini PC, VPS or small office machine.",
       "People coming from Docker Compose who want one-click apps on rootless Podman.",
       "AlmaLinux 10.3 on x86_64 with Podman 6.1+.",
-      "A curated store of 190 apps with automatic defaults."
+      "A curated store of 189 apps with automatic defaults."
     ],
     "notTitle": "Not made for",
     "not": [
@@ -270,7 +270,7 @@ export const en = {
   "status": {
     "title": "Status",
     "p1": "Podme is early pre-alpha and will change a lot, with no backward compatibility before 1.0. Do not use them in production.",
-    "p2": "Already included: one-click install and automatic start, rootless Podman 6.1+, automatic Caddy routing and HTTPS, an AlmaLinux 10.3 installer, a 190-app store, backups, shared database services, editable app options and a web UI.",
+    "p2": "Already included: one-click install and automatic start, rootless Podman 6.1+, automatic Caddy routing and HTTPS, an AlmaLinux 10.3 installer, a 189-app store, backups, shared database services, editable app options and a web UI.",
     "cta": "Read the README on GitHub"
   },
   "footer": {
@@ -289,7 +289,7 @@ export const en = {
         "body": "Pick an app in the web UI or run podmecli install. It is downloaded, configured and started automatically."
       },
       {
-        "title": "190 apps in one store",
+        "title": "189 apps in one store",
         "body": "A curated catalogue with pinned images, icons, ports and host-folder rules."
       },
       {

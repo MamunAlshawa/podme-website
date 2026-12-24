@@ -41,18 +41,18 @@ The UI is a single page served by `podmecli serve`:
 ```sh
 podmecli setup --domain example.com --timezone Europe/Istanbul
 podmecli update                    # refresh the app store
-podmecli install ghost             # install and start an app
+podmecli install jellyfin          # install and start an app
 podmecli install linkwarden --env ALLOW_PRIVATE_NETWORK_ACCESS=true
 podmecli install karakeep --env-file ./karakeep.env
 podmecli config set-env karakeep --env OPENAI_API_KEY=sk-...
 podmecli config set-env karakeep --env-file ./karakeep.env
 podmecli config remove-env karakeep OPENAI_API_KEY
 podmecli config change-password     # change UI password, sign out all sessions
-podmecli status ghost
-podmecli start ghost
-podmecli stop ghost
-podmecli uninstall ghost           # remove app, keep its volumes
-podmecli uninstall ghost --all     # remove app and its own volumes
+podmecli status jellyfin
+podmecli start jellyfin
+podmecli stop jellyfin
+podmecli uninstall jellyfin        # remove app, keep its volumes
+podmecli uninstall jellyfin --all  # remove app and its own volumes
 podmecli backup export             # save ~/Podme/backup/podme.tar.zst
 podmecli backup import <file>      # restore volumes and settings
 podmecli upgrade --check
@@ -62,6 +62,11 @@ podmecli report --out ~/podme-report.txt
 
 Run `podmecli <command> --help` for all flags and examples. `-v` / `--verbose`
 adds debug logs to the terminal.
+
+`uninstall` removes the app's cache, units and proxy route (and with `--all`
+its own volumes), but keeps its saved settings in
+`~/.config/podme/apps/<app>.json` so a later reinstall keeps environment values
+and mount paths. Delete that file if you want a clean install.
 
 ### Install options
 
@@ -87,7 +92,8 @@ adds debug logs to the terminal.
 ### Backups
 
 `backup export` stops every app for a consistent snapshot, saves all
-`podme-` app volumes and the saved settings from `~/.config/podme`, and writes
+`podme-*` volumes (including Caddy's data) and the saved settings from
+`~/.config/podme`, and writes
 a `0600` zstd archive atomically (`~/Podme/backup/podme.tar.zst` by default).
 Stopped apps stay stopped; restart them when ready. Host folders under
 `~/Podme` and the web UI password (`auth.json`) are not included. Rollback

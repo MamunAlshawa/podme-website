@@ -188,7 +188,8 @@ so the second app fails when its container starts.
 Most apps run inside a pod: all services share one network namespace.
 
 - Siblings talk over `127.0.0.1:<container port>`. Compose service names do
-  **not** resolve. Ghost's database is set to `127.0.0.1` for this reason.
+  **not** resolve; sibling helpers use `127.0.0.1`, and shared services are
+  reached through the network alias Podme attaches.
 - Do not add `networks:` to store composes. Podme owns networking: every
   non-host-network app pod gets its own `podme-<app>.network` with
   `Options=isolate=strict` and joins only that network. After `podlet` runs,
@@ -334,7 +335,7 @@ parsed from the compose file, never prefix matching.
 
 TLS is always on, and there is no `${SCHEME}` placeholder. Do not hardcode
 `http://${DOMAIN}` in app environment unless the app tolerates it behind
-https (ghost does ship that today, which produces http links); prefer relative
+https (hardcoded `http://` links break behind the proxy); prefer relative
 URLs.
 
 ### Unsupported compose features
