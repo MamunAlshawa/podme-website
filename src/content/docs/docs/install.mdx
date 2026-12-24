@@ -1,6 +1,6 @@
 ---
 title: Install and update
-description: Install Podme on Debian 13+ or AlmaLinux 10, set up HTTPS, and update it.
+description: Install Podme on AlmaLinux 10, set up HTTPS, and update it.
 ---
 
 :::caution
@@ -27,22 +27,25 @@ curl -fsSL https://raw.githubusercontent.com/MamunAlshawa/Podme/main/install.sh 
   bash -s -- --domain example.com --timezone Europe/Istanbul --tls acme --email you@example.com
 ```
 
-Supported systems: **Debian 13+** and **AlmaLinux 10** on x86_64. The
+Supported systems: **AlmaLinux 10.3** on x86_64 with **Podman 6.1 or newer**.
+The installer fails closed when Podman is missing or older than 6.1, and the
+`podmecli` binary enforces the same minimum. Debian is not supported. The
 installer asks for the domain/timezone when they are omitted and a terminal is
 available.
 
 ### What the installer does
 
-1. Installs the required packages with `apt` or `dnf`, the latest `podlet`,
-   and the latest tagged `podmecli` release.
-2. Verifies the downloaded release archive against the published SHA-256
+1. Installs the required packages with `dnf` (including Podman), the latest
+   `podlet`, and the latest tagged `podmecli` release.
+2. Refuses to continue unless `podman --version` reports 6.1 or newer.
+3. Verifies the downloaded release archive against the published SHA-256
    checksum before installing it to `~/.local/bin/podmecli`.
-3. Prompts for the web UI password.
-4. Enables systemd lingering and sets the proxy bind to `0.0.0.0` so forwarded
+4. Prompts for the web UI password.
+5. Enables systemd lingering and sets the proxy bind to `0.0.0.0` so forwarded
    traffic can reach Caddy.
-5. Runs `podmecli setup` with your domain, TLS mode and timezone, then fetches
+6. Runs `podmecli setup` with your domain, TLS mode and timezone, then fetches
    the app store with `podmecli update`.
-6. Configures firewalld to forward ports 80 -> 1212 and 443 -> 1213, installs
+7. Configures firewalld to forward ports 80 -> 1212 and 443 -> 1213, installs
    the `podmecli-serve.service` user service and starts the web UI.
 
 Running the same script again reinstalls Podme. The web UI is served at
@@ -72,18 +75,11 @@ certificate. Visit the UI over HTTPS once, then export and trust the CA:
 podmecli tls ca --out podme-local-ca.crt
 ```
 
-On **AlmaLinux**:
+On AlmaLinux:
 
 ```sh
 sudo cp podme-local-ca.crt /etc/pki/ca-trust/source/anchors/
 sudo update-ca-trust
-```
-
-On **Debian**:
-
-```sh
-sudo cp podme-local-ca.crt /usr/local/share/ca-certificates/
-sudo update-ca-certificates
 ```
 
 On macOS, Windows, Android or iOS, import the certificate into the system or
@@ -135,10 +131,9 @@ with `podmecli install <app>` or change any of its options with
 `podmecli config set-env <app> --env KEY=value` (or from **Options** in the
 web UI). An active app restarts on its new network.
 
-Strict isolation needs an nftables-backed netavark runtime. Stock Debian 13
-(netavark 1.14) and AlmaLinux 10 (netavark 1.13.1 or newer) are supported. Do
-not force `firewall_driver = iptables` on Debian 13, or `firewall_driver =
-firewalld`: those settings can prevent network isolation from taking effect.
+Strict isolation needs an nftables-backed netavark runtime (netavark 1.7 or
+newer). On AlmaLinux, do not set `firewall_driver = firewalld`: that setting
+can prevent network isolation from taking effect.
 
 ## Build from source
 

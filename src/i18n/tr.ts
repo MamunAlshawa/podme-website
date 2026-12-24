@@ -32,7 +32,7 @@ export const tr: Dict = {
     "status": "pre-alfa sürüm",
     "title": "Rootless Podman üzerinde tek tıkla kendi uygulamalarınız.",
     "subHtml": "Podme, tek bir Linux makinesi için basit bir uygulama yöneticisidir. Uygulamaları tek mağazadan kurun; klasörleri, parolaları, paylaşılan veritabanlarını, ağı ve HTTPS'i <strong>rootless Podman</strong> ve <strong>Caddy</strong> ile Podme halleder.",
-    "requires": "Debian 13+ veya AlmaLinux 10 · rootless Podman · systemd kullanıcı servisleri · Caddy",
+    "requires": "AlmaLinux 10.3 · rootless Podman 6.1+ · systemd kullanıcı servisleri · Caddy",
     "note": "Tek komut Podme, Caddy ve web arayüzünü kurar. Pre-alfa yazılım: 1.0 öncesinde geriye dönük uyumluluk yoktur; üretimde kullanmayın.",
     "warning": "Podme erken pre-alfa aşamasındadır ve çok değişecektir; 1.0 öncesinde geriye dönük uyumluluk yoktur. Üretimde kullanmayın."
   },
@@ -296,7 +296,7 @@ export const tr: Dict = {
     "built": [
       "Tek kullanıcı ve tek Linux makinesi: ev sunucusu, mini PC, VPS veya küçük ofis makinesi.",
       "CasaOS veya Docker Compose'dan gelip rootless Podman üzerinde tek tıkla uygulama isteyenler.",
-      "x86_64 üzerinde Debian 13+ ve AlmaLinux 10.",
+      "AlmaLinux 10.3, x86_64 ve Podman 6.1+.",
       "Otomatik varsayılanlarla 190 uygulamalık seçilmiş bir mağaza."
     ],
     "notTitle": "Kimler için değil",
@@ -310,7 +310,7 @@ export const tr: Dict = {
   "status": {
     "title": "Durum",
     "p1": "Podme erken pre-alfa aşamasındadır ve çok değişecektir; 1.0 öncesinde geriye dönük uyumluluk yoktur. Üretimde kullanmayın.",
-    "p2": "Şimdiden içerilenler: tek tıkla kurulum ve otomatik başlatma, rootless Podman, otomatik Caddy yönlendirmesi ve HTTPS, Debian 13+ ve AlmaLinux 10 kurulum betikleri, 190 uygulamalık mağaza, yedekler, paylaşılan veritabanı servisleri, düzenlenebilir uygulama ayarları ve web arayüzü.",
+    "p2": "Şimdiden içerilenler: tek tıkla kurulum ve otomatik başlatma, rootless Podman 6.1+, otomatik Caddy yönlendirmesi ve HTTPS, AlmaLinux 10.3 kurulum betiği, 190 uygulamalık mağaza, yedekler, paylaşılan veritabanı servisleri, düzenlenebilir uygulama ayarları ve web arayüzü.",
     "cta": "GitHub'da README'yi okuyun"
   },
   "footer": {

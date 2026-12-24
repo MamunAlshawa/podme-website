@@ -70,11 +70,10 @@ Some apps need one extra step or have a special setup hook:
 
 ## Supported hosts
 
-- **Install script:** Debian 13+ or AlmaLinux 10 on x86_64.
+- **Install script:** AlmaLinux 10.3 on x86_64 with Podman 6.1 or newer. The
+  installer and the `podmecli` binary both fail closed on older Podman.
 - **Network isolation:** requires netavark 1.7 or newer on its nftables
-  backend. Stock Debian 13 and AlmaLinux 10 packages are supported; forcing
-  `firewall_driver = iptables` on Debian 13 or `firewall_driver = firewalld`
-  can disable isolation.
+  backend. Forcing `firewall_driver = firewalld` can disable isolation.
 - **Binary:** static Linux amd64; the installer is not tested on other
   distributions.
 - **Pre-alpha warning:** Podme is early pre-alpha and will change a lot, with

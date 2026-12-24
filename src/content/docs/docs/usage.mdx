@@ -81,16 +81,28 @@ adds debug logs to the terminal.
 ### Backups
 
 `backup export` stops every app for a consistent snapshot, saves all
-`podme-` volumes and the saved settings from `~/.config/podme`, and writes a
-`0600` zstd archive atomically (`~/Podme/backup/podme.tar.zst` by default).
+`podme-` app volumes and the saved settings from `~/.config/podme`, and writes
+a `0600` zstd archive atomically (`~/Podme/backup/podme.tar.zst` by default).
 Stopped apps stay stopped; restart them when ready. Host folders under
-`~/Podme` and the web UI password (`auth.json`) are not included.
+`~/Podme` and the web UI password (`auth.json`) are not included. Rollback
+volumes kept by an earlier interrupted import are reported and left out of the
+archive.
 
-`backup import` stops apps, validates the configuration in the archive, and
-restores volumes and saved app settings. Idle volumes are replaced so stale
-files do not remain; volumes in use by a running service are imported with a
-warning. Units are not part of the backup: run `podmecli setup`, then reinstall
-the listed apps to recreate their services on the restored volumes.
+`backup import` validates the entire archive first: zstd completion/checksum,
+outer names and duplicates, saved settings, and each inner volume tar. Only
+then does it stop apps. It stages all volume data in temporary volumes before
+replacing idle volumes with Podman volume renames, keeping the old volumes for
+rollback until the import finishes; configuration is written last. Volumes
+still in use by a running service, such as Caddy's, cannot be renamed and are
+merged non-atomically, so they may retain old files or receive partial new
+files if the merge is interrupted. Units are not part of the backup: run
+`podmecli setup`, then reinstall the listed apps to recreate their services on
+the restored volumes.
+
+An interrupted import can leave `podme-import-old-*` rollback volumes. They
+are detected and reported by later backup commands and `podmecli report`, and
+are never deleted automatically because they may hold the last good copy of
+the old data.
 
 ### Logs and diagnostics
 

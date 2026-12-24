@@ -44,8 +44,10 @@ app a web address on your domain.
 
 ## Requirements
 
-- Debian 13+ or AlmaLinux 10 on x86_64 for `install.sh` (the binary itself is
-  static Linux amd64; other distributions are not covered by the installer).
+- **AlmaLinux 10.3** on x86_64 for `install.sh` (the binary itself is static
+  Linux amd64; other distributions are not covered by the installer).
+- **Podman 6.1 or newer**. Both the installer and `podmecli` fail closed on
+  older versions.
 - A normal user account with `sudo` for the initial package install.
 - `podman`, `podlet`, `systemctl --user`, and `zstd` for backups. `install.sh`
   installs the missing packages.

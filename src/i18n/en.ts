@@ -30,7 +30,7 @@ export const en = {
     "status": "pre-alpha release",
     "title": "Self-hosted apps in one click, on rootless Podman.",
     "subHtml": "Podme is a simple app manager for one Linux machine. Install apps from one store, and Podme handles folders, passwords, shared databases, networking and HTTPS through <strong>rootless Podman</strong> and <strong>Caddy</strong>.",
-    "requires": "Debian 13+ or AlmaLinux 10 · rootless Podman · systemd user services · Caddy",
+    "requires": "AlmaLinux 10.3 · rootless Podman 6.1+ · systemd user services · Caddy",
     "note": "One command installs Podme, Caddy and the web UI. Pre-alpha software: no backward compatibility before 1.0; do not use in production.",
     "warning": "Podme is early pre-alpha and will change a lot, with no backward compatibility before 1.0. Do not use them in production."
   },
@@ -294,7 +294,7 @@ export const en = {
     "built": [
       "One user and one Linux host: a home server, mini PC, VPS or small office machine.",
       "People coming from CasaOS or Docker Compose who want one-click apps on rootless Podman.",
-      "Debian 13+ and AlmaLinux 10 on x86_64.",
+      "AlmaLinux 10.3 on x86_64 with Podman 6.1+.",
       "A curated store of 190 apps with automatic defaults."
     ],
     "notTitle": "Not made for",
@@ -308,7 +308,7 @@ export const en = {
   "status": {
     "title": "Status",
     "p1": "Podme is early pre-alpha and will change a lot, with no backward compatibility before 1.0. Do not use them in production.",
-    "p2": "Already included: one-click install and automatic start, rootless Podman, automatic Caddy routing and HTTPS, Debian 13+ and AlmaLinux 10 installers, a 190-app store, backups, shared database services, editable app options and a web UI.",
+    "p2": "Already included: one-click install and automatic start, rootless Podman 6.1+, automatic Caddy routing and HTTPS, an AlmaLinux 10.3 installer, a 190-app store, backups, shared database services, editable app options and a web UI.",
     "cta": "Read the README on GitHub"
   },
   "footer": {

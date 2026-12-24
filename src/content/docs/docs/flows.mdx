@@ -47,7 +47,7 @@ main.go
       │  ├─ podman.go   podme-* volume ls / rm · purge cleanup
       │  ├─ repo.go     git clone atomic refresh · semver update check
       │  ├─ apps.go     version · ListApps · InstalledApps
-      │  ├─ backup.go   zstd|tar export / import + validation, path-traversal protection and volume cleanup
+      │  ├─ backup.go / backup_import.go  zstd|tar export + preflight/stage/rename import, rollback journal and volume cleanup
       │  ├─ lock.go     flock on ~/.config/podme/.lock for mutating work
       │  ├─ stack.go    shared service registry · stack_*.go per service
       │  ├─ appenv.go   Env token resolution
@@ -111,6 +111,8 @@ file from `.lock` because installing the service takes the store lock itself.
 | `appNetworkPrefix` / `appNetworkOptions` | `podme-` / `isolate=strict` | `network.go` |
 | `storeRepoURL` / `storeBranch` | `.../PodmeOfficialRepository.git` / `main` | `repo.go` |
 | `maxEntrySize` | 100 GiB | `backup.go` |
+| `MinPodmanVersion` | `6.1` | `podman_version.go` |
+| `importStagePrefix` / `importRollbackPrefix` | `podme-import-stage-` / `podme-import-old-` | `backup_import.go` |
 
 #### Timeout table
 
@@ -124,8 +126,9 @@ file from `.lock` because installing the service takes the store lock itself.
 | `podman ps` / `podman inspect` (pod network sync) | 15 s | `network.go` |
 | `podman network create\|inspect\|connect\|disconnect\|rm` | 30 s | `network.go` |
 | `podman ps` / `volume ls` / `volume rm` | 30 s | `caddy.go`, `podman.go` |
-| `podman volume export` | 5 min | `backup.go` |
-| `podman volume inspect\|create\|import` | 5 min | `backup.go` |
+| `podman volume export` / `import` | 5 min | `backup_import.go` |
+| `podman volume create` / `rename` / `rm` / `exists` | 30 s | `backup_import.go` |
+| `podman volume ls` | 30 s | `podman.go` |
 | `podman exec caddy reload` | 1 min | `caddy.go` |
 | `git clone` | 2 min | `repo.go` |
 
@@ -819,39 +822,43 @@ declared fields reset to their manifest defaults.
 
   1  determine dest
      └─ if omitted, DefaultBackupPath() = ~/Podme/backup/podme.tar.zst  backup.go
-  2  $ mkdir -p $(dirname <dest>)                                       0750 ✖
-  3  lock (held for the whole export)  and $ mktemp -d <dest>/.podme-backup-XXXX
-  4  listVolumes(ctx, "podme-")                                     30 s  ✖
-  5  ◆ no volumes → return without an archive
+  2  FindRollbackLeftovers(ctx)
+     └─ report old rollback volumes; never auto-delete or include in the archive
+  3  $ mkdir -p $(dirname <dest>)                                       0750 ✖
+  4  lock (held for the whole export)  and $ mktemp -d <dest>/.podme-backup-XXXX
+  5  listVolumes(ctx, "podme-") excluding podme-import-*          30 s  ✖
+  6  ◆ no volumes → return without an archive
      └─ ✔ "No Podme volumes found to backup."
         ⓘ With no volumes, apps are NOT stopped (list first, stop later)
-  6  writeConfigArchive → <tmp>/config.tar                             ✖
+  7  writeConfigArchive → <tmp>/config.tar                             ✖
      ├─ config.json and apps/*.json, mode 0600 inside the tar
      ├─ installed.txt: the app names, so a restore knows what to reinstall
      └─ auth.json and caddy/ are left out on purpose
         ⓘ This runs before anything is stopped, so a failure leaves apps running.
-  7  stopAllApps(ctx)                  backup.go
+  8  stopAllApps(ctx)                  backup.go
      ├─ InstalledAppNames()                                              ✖
      ├─ AppStatus() for each app                                         ✖
      ├─ ◆ "inactive" → ⚠ "already stopped, skipping"
      └─ StopApp()  → $ systemctl --user stop <unit>...                   ✖
-  8  export each volume                backup.go
+  9  export each volume                backup.go
      ├─ $ podman volume export <volume>  →  <tmp>/<volume>.tar     (5 min) ✖
      └─ ◆ error → ⚠ log, delete the tmp file, add to the "failed" list
-  9  ◆ the "failed" list is not empty
+ 10  ◆ the "failed" list is not empty
      └─ ✖ "failed to export N of M volumes: [...]"     ← ALL-OR-NOTHING
         ⓘ dest is NOT changed, and the stopped names are still reported.
- 10  $ mktemp <dest>/.podme-backup-XXXXXXXX.tmp             0600 from start ✖
- 11  packZstd(<tmpArchive>, <tmp>, [config.tar, <volume>.tar ...])          ✖
+ 11  $ mktemp <dest>/.podme-backup-XXXXXXXX.tmp             0600 from start ✖
+ 12  packZstd(<tmpArchive>, <tmp>, [config.tar, <volume>.tar ...])          ✖
      ├─ $ zstd --compress -10 -  → stdout to the already-0600 file  ← io.Pipe
      ├─ config.tar first, then each volume tar (Mode 0644)
      └─ chmod 0600 + fsync before rename                          ✖
- 12  $ rename <tmpArchive> <dest>                                  ← ATOMIC ✖
+ 13  $ rename <tmpArchive> <dest>                                  ← ATOMIC ✖
      └─ the archive keeps mode 0600 from the first byte through rename
- 13  ✔ BackupResult{Volumes, Apps, Stopped}
+ 14  ✔ BackupResult{Volumes, Apps, Stopped, Leftovers}
      └─ CLI: "Backup exported to <dest> (N volumes, settings for M apps)"
 
   ℹ Apps are stopped and left STOPPED; restarting them is the user's job.
+  ℹ Internal podme-import-* volumes are never backed up; leftover rollback
+    volumes are reported with their destination instead.
 ```
 
 ---
@@ -861,45 +868,69 @@ declared fields reset to their manifest defaults.
 ```
 ════════════════════════════════════════════════════════════════════════════
  podmecli backup import <file>
- source: cmd/ · web/api.go → store.BackupImport()   (backup.go)
+ source: cmd/ · web/api.go → store.BackupImport()   (backup_import.go)
 ════════════════════════════════════════════════════════════════════════════
 
-  1  lock and $ open <file>                                             ✖
-  2  stopAllApps(ctx)                    (same as flow 14 step 7)        ✖
-  3  importFromArchive(ctx, file)                        backup.go
-     ├─ $ zstd --decompress -c -     ← Stdin = <file>
-     └─ stream with tar.NewReader(zstd stdout):
-        ├─ Next() → ✖ error → fail(): kill zstd + "reading tar"
-        ├─ ◆ hdr.Typeflag != TypeReg → SKIP
-        ├─ ◆ hdr.Size > 100 GiB  → ✖ "exceeds max size"
-        ├─ ◆ filepath.Base(hdr.Name) != hdr.Name
-        │     └─ ✖ "invalid archive entry: path traversal not allowed"
-        ├─ ◆ name == "config.tar" → restoreConfigArchive(tr)
-        │     ├─ validate config.json and apps/<app>.json before writing
-        │     ├─ config.json     → ~/.config/podme/config.json            0600
-        │     ├─ apps/<app>.json → apps/<app>.json (the app name is validated)
-        │     ├─ installed.txt   → the app list (invalid names are dropped)
-        │     └─ unknown members are skipped
-        ├─ ◆ no ".tar" suffix → SKIP
-        ├─ ◆ volume name is not ^podme-[a-zA-Z0-9_-]+$
-        │     └─ ✖ "invalid volume name in archive"
-        │        ⓘ An archive with config.tar fails here on a Podme too old
-        │           for it, before any volume is touched.
-        └─ restoreVolume(ctx, <volume>, entry)          backup.go
-           ├─ $ podman volume exists <volume>; missing → $ podman volume create
-           ├─ existing idle volume → $ podman unshare rm -rf + mkdir _data
-           └─ $ podman volume import <volume> -   ← Stdin = tar entry   5 min ✖
-  4  $ zstd Wait → ✖ "zstd decompression"
-  5  ◆ no volumes imported → ✖ "archive contains no podme volume entries"
-  6  ✔ BackupResult{Volumes, Apps, Stopped}
+  1  lock the store and inspectBackupArchive(ctx, file) — NO writes, NO Podman
+     ├─ $ zstd --decompress -c -  → tar.NewReader
+     ├─ only regular outer entries; basename-only; no traversal
+     ├─ exactly one config.tar; unique volume .tar names matching
+     │  ^podme-[a-zA-Z0-9_-]+$; at least one volume; size caps
+     ├─ parseConfigArchive: validate config.json and apps/<app>.json in memory
+     │  (installed.txt must name valid apps; duplicate config members rejected)
+     ├─ validateVolumeTar: parse every inner tar; reject absolute/.. paths
+     └─ drain zstd stdout to EOF, then Wait → checksum/stream errors detected
+  └─ ◆ any failure → return error; apps still running; config/volumes untouched
+
+  2  cleanupInterruptedImports(ctx)
+     ├─ remove stale podme-import-stage-* volumes
+     ├─ read ~/.config/podme/imports/import-*.json journals
+     └─ report leftover podme-import-old-* volumes; keep them and their journal
+
+  3  stopAllApps(ctx)                    (same as flow 14 step 8)        ✖
+     └─ after this point failures leave apps stopped and are reported
+
+  4  create journal ~/.config/podme/imports/import-<id>.json (0600, fsync+rename)
+     └─ maps each destination to podme-import-stage-<id>-<n> and
+        podme-import-old-<id>-<n>
+
+  5  stageBackupArchive(ctx, file, plan, tx)
+     ├─ re-read the archive; require the same config + volume entry set
+     ├─ $ podman volume create podme-import-stage-<id>-<n>
+     └─ $ podman volume import <staging> -   ← outer volume entry    (5 min) ✖
+     └─ ◆ failure → remove staging volumes + journal; destinations/config untouched
+
+  6  commitBackupImport(ctx, plan, tx)
+     ├─ check every destination with $ podman ps --filter volume=...
+     │  and $ podman volume exists
+     ├─ idle volumes:
+     │  ├─ $ podman volume rename <volume> podme-import-old-<id>-<n>
+     │  └─ $ podman volume rename <staging> <volume>
+     ├─ in-use volumes (e.g. Caddy; Podman refuses rename):
+     │  └─ $ podman volume export <staging> | podman volume import <volume> -
+     │     ⚠ merged without clearing → non-atomic, may leave old/partial files
+     ├─ snapshot old config files, then write validated config.json/apps/*.json
+     └─ ◆ any failure → restore config, rename old volumes back, keep journal if
+        rollback is incomplete; in-use merges cannot be rolled back
+
+  7  cleanupCommittedImport(ctx, tx)
+     ├─ remove podme-import-old-* and podme-import-stage-* volumes
+     ├─ remove journal only after cleanup succeeds
+     └─ FindRollbackLeftovers → result.Leftovers (report, never delete old data)
+
+  8  ✔ BackupResult{Volumes, Apps, Stopped, Leftovers}
      └─ CLI: "Imported N volume(s) and the settings of M app(s)"
              "Reinstall the apps to recreate their units: podmecli install <apps>"
 
   ℹ Units are not part of a backup. After an import run `podmecli setup`, then
     `podmecli install <app>` for each listed app; the install reattaches the
     restored volumes and reuses the restored settings.
-  ℹ A path traversal or invalid name in one entry fails the WHOLE import; a
-    partial restore is possible (entries are applied in order).
+  ℹ Invalid or truncated archives fail in step 1 before any app is stopped or
+    any volume/config is changed. Staging failures also leave destinations
+    untouched. Idle-volume swaps are rollback-protected; in-use merges are
+    explicitly non-atomic.
+  ℹ A crashed import leaves its journal and possibly podme-import-old-* volumes;
+    the next backup/report detects them and never automatically deletes them.
 ```
 
 ---
@@ -1192,13 +1223,14 @@ declared fields reset to their manifest defaults.
 
 ```
 ════════════════════════════════════════════════════════════════════════════
- backup export / backup import   backup.go · backup.go
+ backup export / backup import   backup.go · backup_import.go
 ════════════════════════════════════════════════════════════════════════════
 
   EXPORT
   ──────
+   report leftover podme-import-old-* volumes (never included in archive)
    podman volume export ──► <tmp>/podme-<app>-data.tar ──┐
-   podman volume export ──► <tmp>/podme-<app>-conf.tar ──┤  (each volume)
+   podman volume export ──► <tmp>/podme-<app>-conf.tar ──┤  (app volumes only)
    podman volume export ──► <tmp>/podme-caddy-data.tar ──┤
    config.json + apps/*.json + installed list ──► <tmp>/config.tar (first, 0600)
                                                              ▼
@@ -1208,33 +1240,37 @@ declared fields reset to their manifest defaults.
                                                              ▼
                      pre-created .podme-backup-XXXXXXXX.tmp (mode 0600)
                      chmod 0600 + fsync → $ rename <tmp> <dest>  ← ATOMIC
-   ⓘ The temp file is 0600 from creation, so secrets never sit in a
-     world-readable path and a crash leaves at most a private temp file.
 
   IMPORT
   ──────
-   <file> ──► $ zstd --decompress -c - ──► tar.NewReader ──► per entry
-                                                                    │
-   ┌────────────────────────────────────────────────────────────────┤
-   │ PROTECTION GATES (per entry, in order)                      │
-   │                                                                ▼
-   │  1. Typeflag != TypeReg               → SKIP                 │
-   │  2. Size > 100 GiB                    → ✖ fail               │
-   │  3. filepath.Base(name) != name       → ✖ path traversal     │
-   │  4. name == "config.tar"              → restore settings     │
-   │  5. no ".tar" suffix                  → SKIP                 │
-   │  6. not ^podme-[a-zA-Z0-9_-]+$        → ✖ invalid volume     │
-   └────────────────────────────────────────────────────────────────┘
-                                                             ▼
-                          $ podman volume import <volume> -   ← entry stream
-                          (first $ podman volume inspect/create)
-                                                             ▼
-                                                            ⚠ restored
+   PASS 1 — PREFLIGHT (no side effects; no Podman)
+   <file> ──► $ zstd --decompress -c - ──► tar.NewReader
+     ├─ regular, basename-only outer entries; exactly one config.tar
+     ├─ unique .tar volume names matching ^podme-[a-zA-Z0-9_-]+$
+     ├─ config.tar: config/app JSON validated in memory (duplicates rejected)
+     ├─ each volume entry: inner tar parsed completely; no absolute/.. paths
+     └─ drain zstd to EOF + Wait → checksum must pass
+     └─ fail → exit; apps stay running, config/volumes untouched
 
-  ℹ The volume name in the archive DETERMINES the restore target; an
-    attacker-controlled archive can only write to safe names matching the
-    `podme-` prefix.
-  ⚠ fail() kills the zstd process and prevents a leaked waiting process.
+   PASS 2 — STAGE (after stopAllApps + journal write)
+   <file> ──► re-read, verify same archive entry set
+     └─ $ podman volume create/import podme-import-stage-<id>-<n>
+        └─ fail → remove staging + journal; destinations/config untouched
+
+   COMMIT
+   idle volume:   rename dest → podme-import-old-<id>-<n>;
+                  rename staging → dest (old kept for rollback)
+   in-use volume: export staging | import dest (merge, no clear)
+                  ⚠ NON-ATOMIC; may leave old or partial files
+   config:        snapshot old bytes → write validated config last
+   failure:       restore config + rename old volumes back; in-use merge stays
+   success:       remove old/staging volumes, remove journal
+   interrupted:   journal + podme-import-old-* reported, never auto-deleted
+
+  ℹ Internal podme-import-* volumes match the internal import prefix and are
+    excluded from normal app ownership and backup exports.
+  ℹ Podman 6.1+ is required by both the binary and install.sh before any of
+    these volume rename operations can run.
 ```
 
 ---
@@ -1454,7 +1490,7 @@ containers have died is therefore skipped silently.
 | `status` | commands.go | store.go (AppStatus), config.go (AppURL) |
 | `purge` | commands.go | podman.go (PurgeVolumes) |
 | `backup export` | commands.go | backup.go (BackupExport) |
-| `backup import` | commands.go (backup) | backup.go (BackupImport) |
+| `backup import` | commands.go (backup) | backup_import.go (BackupImport) |
 | `serve` | commands.go (serve) | internal/web (Serve, API, embedded UI) |
 
 ---
@@ -1516,7 +1552,7 @@ rejects traversal such as `../../.ssh`.
 
 ---
 
-### 17. `install.sh` (AlmaLinux 10 / Debian 13+ host installer)
+### 17. `install.sh` (AlmaLinux 10 host installer)
 
 ```
 ════════════════════════════════════════════════════════════════════════════
@@ -1524,35 +1560,34 @@ rejects traversal such as `../../.ssh`.
  source: install.sh → Podme release + latest podlet
 ════════════════════════════════════════════════════════════════════════════
 
-  1  guards: not root · (ID=almalinux VERSION_ID major 10 or ID=debian
-     VERSION_ID major >= 13) · uname -m x86_64
+  1  guards: not root · ID=almalinux VERSION_ID major 10 · uname -m x86_64
   2  dnf install podman git zstd unzip curl firewalld tar xz
-     or apt install podman uidmap slirp4netns passt dbus-user-session git
-     zstd unzip curl ca-certificates firewalld tar xz-utils
-  3  pin: resolve the latest tag, download install.sh from that tag (raw URL),
+  3  check_podman_version: parse $ podman --version; require >= 6.1
+     └─ missing/unparseable/older → die before installing Podme
+  4  pin: resolve the latest tag, download install.sh from that tag (raw URL),
      then re-exec it with PODME_INSTALLER_TAG. The tagged run skips the
-     re-exec and installs that tag, not "latest".
-  4  podlet: GitHub "latest" → tar.xz + .sha256 → writable PATH dir, else /usr/local/bin
-  5  podmecli: release <tag> → releases/download/<tag>/...zip → ~/.local/bin
+     re-exec and installs that tag, not "latest"; both runs check Podman.
+  5  podlet: GitHub "latest" → tar.xz + .sha256 → writable PATH dir, else /usr/local/bin
+  6  podmecli: release <tag> → releases/download/<tag>/...zip → ~/.local/bin
      ├─ require .zip.sha256, download it, validate filename + 64-hex digest
      └─ mismatch / missing / download error → die before installing
-  6  ensure_ui_password: podmecli config set-password
+  7  ensure_ui_password: podmecli config set-password
      ├─ already set → unchanged
      └─ unset → prompt /dev/tty without echo (confirm ≥8 chars), write auth.json
         no TTY → die before installing the web UI service (no open setup)
-  7  loginctl enable-linger $USER (only when missing)
-  8  podmecli config set-bind 0.0.0.0
-  9  timezone: --timezone, else prompt on a TTY (host zone when empty)
- 10  podmecli setup --domain <domain> --timezone <zone> --tls <internal|acme>
+  8  loginctl enable-linger $USER (only when missing)
+  9  podmecli config set-bind 0.0.0.0
+ 10  timezone: --timezone, else prompt on a TTY (host zone when empty)
+ 11  podmecli setup --domain <domain> --timezone <zone> --tls <internal|acme>
      │                                   saves the zone, installs + starts podme-caddy
      └─ --acme-staging → global acme_ca
- 11  podmecli update                      clone the app store (needs the zone)
- 12  firewalld: open 1212/1213 · forward 80→1212, 443→1213 · direct rules
+ 12  podmecli update                      clone the app store (needs the zone)
+ 13  firewalld: open 1212/1213 · forward 80→1212, 443→1213 · direct rules
      allow lo and DROP incoming TCP 3306,5432,27017,6379,6380,7700 · reload
      (legacy shared ports only; shared services publish no host ports)
- 13  wait for podme-caddy.service
- 14  write ~/.config/systemd/user/podmecli-serve.service → enable + restart
- 15  wait for 127.0.0.1:8090/api/health, then print the summary
+ 14  wait for podme-caddy.service
+ 15  write ~/.config/systemd/user/podmecli-serve.service → enable + restart
+ 16  wait for 127.0.0.1:8090/api/health, then print the summary
 
   ℹ Re-running installs the latest tagged release and re-applies setup. podlet
     is skipped when the installed version matches the latest GitHub release.
@@ -1570,6 +1605,8 @@ rejects traversal such as `../../.ssh`.
   ℹ --tls defaults to internal: Caddy signs with its local CA, so clients need
     'podmecli tls ca' trusted. acme needs public DNS and reachable 80/443.
   ℹ Binding 0.0.0.0 is required for DNAT to the host IP; :1212 stays reachable.
+  ℹ Debian/apt support is removed. The binary enforces the same Podman 6.1+
+    minimum at startup, except for `version` and help.
 ```
 
 ---
