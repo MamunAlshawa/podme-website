@@ -261,7 +261,8 @@ turns it into a service restart policy.</p>
 <p>Most apps run inside a pod: all services share one network namespace.</p>
 <ul>
 <li>Siblings talk over <code dir="auto">127.0.0.1:&lt;container port&gt;</code>. Compose service names do
-<strong>not</strong> resolve. Ghost’s database is set to <code dir="auto">127.0.0.1</code> for this reason.</li>
+<strong>not</strong> resolve; sibling helpers use <code dir="auto">127.0.0.1</code>, and shared services are
+reached through the network alias Podme attaches.</li>
 <li>Do not add <code dir="auto">networks:</code> to store composes. Podme owns networking: every
 non-host-network app pod gets its own <code dir="auto">podme-&lt;app&gt;.network</code> with
 <code dir="auto">Options=isolate=strict</code> and joins only that network. After <code dir="auto">podlet</code> runs,
@@ -386,7 +387,7 @@ policy or the official compose requires the service.</li>
 </ul>
 <p>TLS is always on, and there is no <code dir="auto">${SCHEME}</code> placeholder. Do not hardcode
 <code dir="auto">http://${DOMAIN}</code> in app environment unless the app tolerates it behind
-https (ghost does ship that today, which produces http links); prefer relative
+https (hardcoded <code dir="auto">http://</code> links break behind the proxy); prefer relative
 URLs.</p>
 <div class="sl-heading-wrapper level-h3"><h3 id="unsupported-compose-features">Unsupported compose features</h3><a class="sl-anchor-link" href="#unsupported-compose-features"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Unsupported compose features”</span></a></div>
 <p><code dir="auto">podlet compose</code> rejects these, and Podme’s runtime compose validation rejects
