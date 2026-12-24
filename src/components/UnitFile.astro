@@ -24,7 +24,7 @@ const lines = [
 
 <figure class="border border-line bg-panel">
   <div class="flex items-center gap-2 border-b border-line px-4 py-2">
-    <span class="size-1.5 rounded-full bg-accent"></span>
+    <span class="size-1.5 rounded-full bg-secondary"></span>
     <span class="font-mono text-xs text-muted">{u.file}</span>
   </div>
   <div dir="ltr" class="boot overflow-x-auto px-4 py-4 font-mono text-xs leading-6 whitespace-pre">
@@ -33,7 +33,7 @@ const lines = [
         <span
           class:list={[
             'block border-s-2 px-3 -mx-4 whitespace-pre',
-            line.tone === 'active' ? 'border-accent bg-accent/10 text-ink' : 'border-transparent',
+            line.tone === 'active' ? 'border-secondary bg-secondary/10 text-ink' : 'border-transparent',
             line.tone === 'comment' ? 'text-muted' : line.tone === 'section' ? 'text-ink' : 'text-muted',
           ]}
           style={`--i: ${i}`}

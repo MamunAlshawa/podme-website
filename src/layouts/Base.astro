@@ -61,11 +61,14 @@ const navItems = [
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content={d.meta.title} />
     <meta name="twitter:description" content={d.meta.description} />
-    <meta name="theme-color" content="#121516" />
+    <meta name="theme-color" content="#0f1c2e" />
     <script is:inline>
       const stored = localStorage.getItem('theme');
       const light = matchMedia('(prefers-color-scheme: light)').matches;
       document.documentElement.dataset.theme = stored || (light ? 'light' : 'dark');
+      document
+        .querySelector('meta[name="theme-color"]')
+        ?.setAttribute('content', document.documentElement.dataset.theme === 'light' ? '#eaf4ff' : '#0f1c2e');
     </script>
   </head>
   <body
@@ -177,6 +180,9 @@ const navItems = [
         const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
         root.dataset.theme = next;
         localStorage.setItem('theme', next);
+        document
+          .querySelector('meta[name="theme-color"]')
+          ?.setAttribute('content', next === 'light' ? '#eaf4ff' : '#0f1c2e');
       });
 
       for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')) {

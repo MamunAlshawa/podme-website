@@ -6,29 +6,41 @@
   --color-line: var(--line);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-primary-strong: var(--primary-strong);
+  --color-secondary: var(--secondary);
   --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
   --font-sans: "IBM Plex Sans Variable", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 :root {
   color-scheme: dark;
-  --bg: #121516;
-  --panel: #171b1c;
-  --line: #262c2e;
-  --ink: #eceff0;
-  --muted: #9aa4a3;
-  --accent: #2dd4bf;
+  --bg: #0f1c2e;
+  --panel: #15263c;
+  --line: #2c4868;
+  --ink: #eaf4ff;
+  --muted: #a7bcd3;
+  --primary: #4a90e2;
+  --primary-strong: #7cb6f5;
+  --secondary: #26b5a4;
+  --accent: #ffac66;
+  --accent-strong: #ffbe85;
 }
 
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #f6f7f6;
+  --bg: #eaf4ff;
   --panel: #ffffff;
-  --line: #dde1e0;
-  --ink: #0e1213;
-  --muted: #4e5a59;
-  --accent: #0f766e;
+  --line: #c9dcf2;
+  --ink: #203653;
+  --muted: #58718f;
+  --primary: #4a90e2;
+  --primary-strong: #2b6cb0;
+  --secondary: #26b5a4;
+  --accent: #ffac66;
+  --accent-strong: #a55a12;
 }
 
 html {
@@ -66,11 +78,12 @@ pre {
 
 .nav-link:hover,
 .nav-link:focus-visible {
-  text-decoration-color: var(--accent);
+  text-decoration-color: var(--primary);
 }
 
 /* Rail that fills while the pipeline scrolls past. */
 .rail {
+  background: linear-gradient(to bottom, var(--primary), var(--secondary));
   transform: scaleY(0);
 }
 
@@ -126,6 +139,6 @@ pre {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--primary-strong);
   outline-offset: 3px;
 }
