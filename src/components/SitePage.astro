@@ -37,6 +37,12 @@ const homeLogo = `${base}/podme-logo.svg`;
             {d.hero.title}
           </h1>
           <p class="mt-6 max-w-xl text-lg leading-relaxed text-muted" set:html={d.hero.subHtml} />
+          <p
+            role="alert"
+            class="mt-6 max-w-xl border border-line bg-panel p-4 text-sm leading-relaxed text-muted"
+          >
+            {d.hero.warning}
+          </p>
         </div>
         <div class="min-w-0 self-start md:col-span-5">
           <UnitFile u={d.unit} />

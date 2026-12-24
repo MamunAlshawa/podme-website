@@ -4,8 +4,8 @@ description: Install Podme on Debian 13+ or AlmaLinux 10, set up HTTPS, and upda
 ---
 
 :::caution
-Podme is alpha software. Settings, storage layouts and volume names may change
-between releases. Back up your data before upgrading.
+Podme is early pre-alpha and will change a lot, with no backward
+compatibility before 1.0. Do not use them in production.
 :::
 
 ## Install with one command
@@ -121,6 +121,24 @@ podmecli update
 change running apps. Updating an app is done by reinstalling it; existing
 alpha installs may need shared service apps and their dependent apps
 reinstalled after major networking or security changes.
+
+## Network isolation and legacy apps
+
+Each app pod runs on its own Podman network with strict network isolation
+(`isolate=strict`). It cannot reach other apps or shared services it does not
+require, and other apps cannot reach it. Shared database services stay single
+instances and are attached to the networks of the apps that require them.
+
+Installs made before network isolation stay on the legacy shared `podme`
+network and keep working. To migrate an app to its own network, reinstall it
+with `podmecli install <app>` or change any of its options with
+`podmecli config set-env <app> --env KEY=value` (or from **Options** in the
+web UI). An active app restarts on its new network.
+
+Strict isolation needs an nftables-backed netavark runtime. Stock Debian 13
+(netavark 1.14) and AlmaLinux 10 (netavark 1.13.1 or newer) are supported. Do
+not force `firewall_driver = iptables` on Debian 13, or `firewall_driver =
+firewalld`: those settings can prevent network isolation from taking effect.
 
 ## Build from source
 

@@ -4,9 +4,8 @@ description: What Podme is, what it sets up for you, and what you need.
 ---
 
 :::caution
-**Alpha.** Breaking changes and data loss are possible; back up your data.
-You are responsible for how you run, expose, and secure it. No warranty, no
-liability.
+Podme is early pre-alpha and will change a lot, with no backward
+compatibility before 1.0. Do not use them in production.
 :::
 
 Podme is a simple app manager for one Linux machine. It is built for people
@@ -31,6 +30,10 @@ app a web address on your domain.
   use Let's Encrypt for public servers.
 - **Rootless by default:** containers run as your Linux user and are managed
   by systemd. There is no root daemon and no privileged port.
+- **Network isolation:** every app pod runs on its own strictly isolated Podman
+  network. Apps cannot reach other apps or shared services they do not require,
+  while shared services stay single instances and are attached only to the apps
+  that need them.
 - **Shared services:** MariaDB, PostgreSQL, MongoDB, Redis, Valkey and
   Meilisearch are installed once as needed. Each app gets its own database
   access, credentials or scoped key.

@@ -29,11 +29,12 @@ export const tr: Dict = {
     "goals": "Hedefler"
   },
   "hero": {
-    "status": "alfa sürüm",
+    "status": "pre-alfa sürüm",
     "title": "Rootless Podman üzerinde tek tıkla kendi uygulamalarınız.",
     "subHtml": "Podme, tek bir Linux makinesi için basit bir uygulama yöneticisidir. Uygulamaları tek mağazadan kurun; klasörleri, parolaları, paylaşılan veritabanlarını, ağı ve HTTPS'i <strong>rootless Podman</strong> ve <strong>Caddy</strong> ile Podme halleder.",
     "requires": "Debian 13+ veya AlmaLinux 10 · rootless Podman · systemd kullanıcı servisleri · Caddy",
-    "note": "Tek komut Podme, Caddy ve web arayüzünü kurar. Alfa yazılım: verilerinizi yedekleyin."
+    "note": "Tek komut Podme, Caddy ve web arayüzünü kurar. Pre-alfa yazılım: 1.0 öncesinde geriye dönük uyumluluk yoktur; üretimde kullanmayın.",
+    "warning": "Podme erken pre-alfa aşamasındadır ve çok değişecektir; 1.0 öncesinde geriye dönük uyumluluk yoktur. Üretimde kullanmayın."
   },
   "unit": {
     "srOnly": "Oluşturulmuş bir systemd pod birimi",
@@ -66,7 +67,7 @@ export const tr: Dict = {
   "casaos": {
     "title": "CasaOS'tan mı geliyorsunuz?",
     "lead": "Podme aynı tür kullanıcı için yapıldı: basit bir uygulama mağazası ve tek tıkla kurulum isteyen bir ev sunucusu kullanıcısı. Ana fark altta çalışan sistemdir.",
-    "note": "Podme alfa aşamasındadır ve tek kullanıcı ile tek Linux makinesine odaklanır. Rootless Podman ana makineyi korur, ancak uygulamalar yine aynı kullanıcı hesabını paylaşır; güvenmediğiniz uygulamaları ayrı bir makinede çalıştırın.",
+    "note": "Podme erken pre-alfa aşamasındadır ve tek kullanıcı ile tek Linux makinesine odaklanır. Rootless Podman ana makineyi korur, ancak uygulamalar yine aynı kullanıcı hesabını paylaşır; güvenmediğiniz uygulamaları ayrı bir makinede çalıştırın.",
     "table": {
       "caption": "CasaOS ve Podme farkları",
       "casaos": "CasaOS",
@@ -154,7 +155,7 @@ export const tr: Dict = {
         "body": "Caddy 1212 ve 1213 numaralı ayrıcalıksız portları dinler. Güvenlik duvarınız 80 ve 443 portlarını bunlara yönlendirir."
       }
     ],
-    "limitHtml": "<strong>Rootless, uygulamalar arasında bir korumalı alan değildir.</strong> Tüm uygulamalar aynı Linux kullanıcısı olarak çalışır; ele geçirilen bir uygulama diğer uygulamaların verilerine ve dosyalarınıza erişebilir. Podme bir konteynerin ana makinede yapabileceklerini azaltır; uygulamaları birbirinden yalıtmaz. Güvenmediğiniz uygulamaları ayrı bir makinede veya VM'de çalıştırın."
+    "limitHtml": "<strong>Rootless, uygulamalar arasında bir korumalı alan değildir.</strong> Tüm uygulamalar aynı Linux kullanıcısı olarak çalışır; ele geçirilen bir uygulama, Podman veya uygulama izinleriyle yalıtılmayan kullanıcı dosyalarınıza ve verilerinize yine erişebilir. Podme her uygulamaya kendi sıkı izole ağını ve kapsamlı paylaşılan servis kimlik bilgilerini verir, ancak güvenmediğiniz uygulamaları ayrı bir makinede veya VM'de çalıştırın."
   },
   "how": {
     "title": "Kurulum nasıl çalışır?",
@@ -303,17 +304,17 @@ export const tr: Dict = {
       "Kümeler, birden çok sunucu veya zamanlama.",
       "Çok kiracılı barındırma.",
       "macOS veya Windows ana makineleri.",
-      "Aynı makinede güvenilmeyen uygulamalar: rootless Podman uygulamaları birbirinden yalıtmaz."
+      "Aynı makinede güvenilmeyen uygulamalar: uygulama başına ağlar yanal hareketi azaltır, ancak rootless Podman uygulamaları kullanıcı hesabınızdan yalıtmaz."
     ]
   },
   "status": {
     "title": "Durum",
-    "p1": "Podme alfa yazılımdır. Ayarlar, depolama düzeni ve birim adları sürümler arasında değişebilir; yükseltmeden önce yedek alın.",
+    "p1": "Podme erken pre-alfa aşamasındadır ve çok değişecektir; 1.0 öncesinde geriye dönük uyumluluk yoktur. Üretimde kullanmayın.",
     "p2": "Şimdiden içerilenler: tek tıkla kurulum ve otomatik başlatma, rootless Podman, otomatik Caddy yönlendirmesi ve HTTPS, Debian 13+ ve AlmaLinux 10 kurulum betikleri, 190 uygulamalık mağaza, yedekler, paylaşılan veritabanı servisleri, düzenlenebilir uygulama ayarları ve web arayüzü.",
     "cta": "GitHub'da README'yi okuyun"
   },
   "footer": {
-    "alphaHtml": "<strong>Alfa.</strong> Yıkıcı değişiklikler ve veri kaybı olabilir; verilerinizi yedekleyin. Nasıl çalıştırdığınızdan, dışarı açtığınızdan ve güvenliğinden siz sorumlusunuz. Garanti yok, sorumluluk yok.",
+    "alphaHtml": "<strong>Pre-alfa.</strong> Podme erken pre-alfa aşamasındadır ve çok değişecektir; 1.0 öncesinde geriye dönük uyumluluk yoktur. Üretimde kullanmayın.",
     "source": "Kaynak",
     "store": "Uygulama mağazası",
     "adding": "Uygulama ekleme",

@@ -3,6 +3,11 @@ title: Usage
 description: Use the web UI and CLI, manage app options, back up data, read logs and report problems.
 ---
 
+:::caution
+Podme is early pre-alpha and will change a lot, with no backward
+compatibility before 1.0. Do not use them in production.
+:::
+
 ## Get started
 
 After installation, open `https://<your-domain>/` and sign in with the web UI
@@ -25,9 +30,11 @@ The UI is a single page served by `podmecli serve`:
 - **Options** edits optional settings for apps that support them. Apps can
   expose named fields or allow custom environment variables. Managed values
   such as database URLs, generated secrets and internal keys cannot be
-  overridden.
+  overridden. Saving options on an old install also moves it from the legacy
+  `podme` network to its own isolated network.
 - **Settings** covers the proxy domain/bind/TLS, timezone, store refresh and
-  available app updates, Podme updates, backup export/import, and volume purge.
+  available app updates, Podme updates, backup export/import, and volume and
+  app-network purge.
 
 ## CLI
 
@@ -63,7 +70,9 @@ adds debug logs to the terminal.
 - **Environment settings:** `--env KEY=value` sets optional fields or custom
   values on install. `config set-env` changes them later without pulling
   images; an empty value resets a named field or removes a custom variable.
-  `config remove-env` removes custom keys or resets fields.
+  `config remove-env` removes custom keys or resets fields. Reinstalling or
+  changing options on an app from an older version migrates it to its own
+  isolated network; an active app restarts automatically.
 - **Apps with optional settings:** Linkwarden exposes a named field; Immich,
   Karakeep and Linkwarden accept custom variables. Unknown managed keys such
   as `DATABASE_URL`, `DB_PASSWORD`, `MEILI_MASTER_KEY`, `PUID`, `PGID` and

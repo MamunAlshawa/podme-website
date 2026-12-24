@@ -3,6 +3,11 @@ title: Operation flow diagrams
 description: Command and subsystem operation flow diagrams.
 ---
 
+:::caution
+Podme is early pre-alpha and will change a lot, with no backward
+compatibility before 1.0. Do not use them in production.
+:::
+
 End-to-end run-step diagrams for every `podmecli` command. Each diagram shows:
 the step order, the external command run at that step, the disk path touched, and
 where the error lands (fatal, or warning only).
@@ -36,9 +41,10 @@ main.go
       │  ├─ config.go   config.json { Domain, Bind, Scheme, TLS, Email, ACMEStaging, Timezone }
       │  ├─ exec.go     run / runOut / runTo / runStream + timeouts
       │  ├─ compose.go  image: · ports: · network_mode: host scanning
-      │  ├─ quadlet.go  podlet → unit · `quadlets` record · appUnits (pod vs container)
+      │  ├─ quadlet.go  podlet → unit · `quadlets` record · pod networks/alias patch · appUnits
+      │  ├─ network.go  per-app strict networks · shared-service attach/detach · live connect
       │  ├─ caddy.go    Caddyfile · conf.d/<app>.caddy · reload + rollback · port validation
-      │  ├─ podman.go   podme-* volume ls / rm
+      │  ├─ podman.go   podme-* volume ls / rm · purge cleanup
       │  ├─ repo.go     git clone atomic refresh · semver update check
       │  ├─ apps.go     version · ListApps · InstalledApps
       │  ├─ backup.go   zstd|tar export / import + validation, path-traversal protection and volume cleanup
@@ -85,7 +91,7 @@ file from `.lock` because installing the service takes the store lock itself.
 | Tool | Used by |
 | --- | --- |
 | `podlet` | `install`, `setup` — compose → quadlet conversion (`internal/store/exec.go`) |
-| `podman` | `install` (pull), `purge`, `backup *`, `setup` (pull), caddy reload |
+| `podman` | `install` (pull, network create/inspect/connect/disconnect), `uninstall`/`purge` (network detach/rm), `backup *`, `setup` (pull), caddy reload |
 | `systemctl --user` | `daemon-reload`, `start`/`stop`/`status`, `setup` |
 | `git` | `update` — store cloning |
 | `zstd` | `backup export` / `backup import` |
@@ -101,6 +107,8 @@ file from `.lock` because installing the service takes the store lock itself.
 | `volumePrefix` | `podme-` | `paths.go` |
 | `composeFileName` | `podman-compose.yml` | `paths.go` |
 | `metaFileName` | `podme-app.json` | `paths.go` |
+| `sharedNetworkName` / `sharedNetworkUnit` | `podme` / `podme.network` | `quadlet.go` |
+| `appNetworkPrefix` / `appNetworkOptions` | `podme-` / `isolate=strict` | `network.go` |
 | `storeRepoURL` / `storeBranch` | `.../PodmeOfficialRepository.git` / `main` | `repo.go` |
 | `maxEntrySize` | 100 GiB | `backup.go` |
 
@@ -113,6 +121,8 @@ file from `.lock` because installing the service takes the store lock itself.
 | `systemctl --user start\|stop <units>` | 2 min | `quadlet.go` |
 | `podlet ... compose` | 2 min | `quadlet.go`, `caddy.go` |
 | `podman pull` | 10 min | `store.go` (install), `caddy.go` (setup) |
+| `podman ps` / `podman inspect` (pod network sync) | 15 s | `network.go` |
+| `podman network create\|inspect\|connect\|disconnect\|rm` | 30 s | `network.go` |
 | `podman ps` / `volume ls` / `volume rm` | 30 s | `caddy.go`, `podman.go` |
 | `podman volume export` | 5 min | `backup.go` |
 | `podman volume inspect\|create\|import` | 5 min | `backup.go` |
@@ -450,8 +460,9 @@ file from `.lock` because installing the service takes the store lock itself.
         ⓘ database apps get their own app-specific database/user/password or
           ACL user inside the one shared service; Meilisearch gives each app a
           scoped API key and keeps its master key on the service config
-        ⓘ @stack host/port resolve to the shared Podman network alias
-          (<service>) and its container port; shared services publish no host ports
+        ⓘ @stack host/port resolve to the shared service app name alias
+          (<service>) attached on the app's isolated Podman network and its
+          container port; shared services publish no host ports
         ⓘ SQL/scripts travel on stdin, passwords ride in env or stdin prompts,
           and CmdError redacts known secrets from errors and logs
 
@@ -474,6 +485,9 @@ file from `.lock` because installing the service takes the store lock itself.
      3.7 AppPort(app) → parseAppPort     caddy_ports.go
           └─ ◆ empty / not a number / < 1024 / > 65535 / 1212 / 1213 / 8090 → ✖
      3.8 injectMounts: saved host folders → "/host:/target:z" (":ro,z")  ✖
+     3.9 classify network: host-network apps get no network and may not
+         require shared services; shared services get alias=<app>; every
+         other pod app gets appNetwork=podme-<app>
   4  pull images (no lock)              install.go
      └─ per image $ podman pull <image>          (10 min, stream) ✖
         └─ a failure leaves no cache compose, route or unit behind
@@ -485,24 +499,46 @@ file from `.lock` because installing the service takes the store lock itself.
      5.3 app has a site → SetCaddyRoute(ctx, app, domain, port)   (subsystem S2)
           ├─ conf.d/<app>.caddy 0600; reload rejected → rollback and ✖
           └─ a route created here is removed again if a later step fails
-     5.4 ◆ sharedNetwork (shared service or app Requires):
-         write systemdDir/podme.network ([Network] NetworkName=podme), then
-         patch generated .pod units: Network=podme.network + NetworkAlias=<service>
-         host-network apps requiring a shared service → ✖
-     5.5 generateQuadlets(...)                 quadlet.go  (subsystem S1)
-          ├─ usePod = !composeUsesHostNetwork; podlet --pod or plain containers
-          ├─ podlet's .pod units get the shared network/alias patched in
-          └─ generated units get the fixed SELinux level s0
-     5.6 deferred: a later failure removes the copied unit files
-     5.7 remove units that are in the old record but were not regenerated ⚠ only
-     5.8 $ systemctl --user daemon-reload                          (30 s)     ✖
-     5.9 writeQuadletRecord(app, units) → <cacheDir>/quadlets               ✖
-     5.10 copy podme-app.json to the cache                     ⚠ warning only
+     5.4 installedBefore := InstalledAppNames() → freshInstall
+     5.5 network setup                    network.go
+         ├─ normal pod app → ensureAppNetwork(app):
+         │    write systemdDir/podme-<app>.network ([Network]
+         │    NetworkName=podme-<app>, Options=isolate=strict); create
+         │    $ podman network create --opt isolate=strict podme-<app> if
+         │    missing; verify inspect .Options.isolate == strict (an existing
+         │    non-strict network → ✖)                                     ✖
+         ├─ shared service → serviceDesiredNetworks from installed apps that
+         │    require it (fallback anchor podme when none); ensure those
+         │    networks; alias=<service>
+         └─ host-network app → no network (rejected if it requires a service)
+     5.6 generateQuadlets(... networks, alias)  quadlet.go  (subsystem S1)
+         ├─ usePod = !composeUsesHostNetwork; podlet --pod or plain containers
+         ├─ patch the generated .pod [Pod] section with Network=<name>.network
+         │  for every network and NetworkAlias=<service> for shared services
+         └─ generated units get the fixed SELinux level s0
+     5.7 deferred failure cleanup: fresh install first detaches required
+         services (syncRequiredServices), then removes the app network/unit,
+         removes copied units and removes the route if this run created it
+     5.8 remove units that are in the old record but were not regenerated ⚠ only
+     5.9 $ systemctl --user daemon-reload                          (30 s)     ✖
+     5.10 shared service → syncServiceLiveNetworks: find the pod infra container
+          by label PODMAN_SYSTEMD_UNIT=<service>-pod.service, then attach/detach
+          networks live with $ podman network connect --alias <service> /
+          disconnect (connect desired first, then disconnect stale) without
+          restarting the service
+          non-service app with requires → syncRequiredServices(extra=[appNetwork]):
+          attach every required service to the app's network and persist it in
+          the service .pod unit; services stay single instances
+     5.11 writeQuadletRecord(app, units) → <cacheDir>/quadlets              ✖
+     5.12 copy podme-app.json to the cache                     ⚠ warning only
      unlock
 
-  6  startApp                           lifecycle.go  (see flow 10)
-     ├─ patch old unit labels, relabel volumes once
-     └─ already active → skip; else $ systemctl --user start <unit>
+  6  start / migrate network             lifecycle.go  (see flow 10)
+     ├─ non-service app active and its pod network changed (legacy podme →
+     │  podme-<app>) → $ systemctl --user restart <unit> (required services
+     │  were attached before this restart)
+     └─ otherwise startApp: patch old unit labels, relabel volumes once;
+        already active → skip; else $ systemctl --user start <unit>
         └─ ✖ → "<app>: installed, but failed to start: ..." (the install stays)
   6b ◆ app has a first-run bootstrap → bootstrap.go
      ├─ wait for LinuxServer `[ls.io-init] done.` for this start
@@ -522,9 +558,13 @@ file from `.lock` because installing the service takes the store lock itself.
 
   ℹ Images are pulled at step 4, not at start, so start needs no registry and
     works offline.
-  ⚠ The only non-fatal steps are 5.2, 5.7 and 5.10; they only log. A failed
-    install removes the route it created (5.3) and the units it copied (5.6);
-    only the rendered cache compose stays behind, which `uninstall` removes.
+  ⚠ The only non-fatal steps are 5.2, 5.8 and 5.12; they only log. A failed
+    install removes the route it created (5.3), and for a fresh install detaches
+    required services before removing the app network/unit and the copied
+    units; only the rendered cache compose stays behind, which `uninstall`
+    removes. Legacy apps stay on podme.network until reinstalled or updated
+    through `config set-env`; services with no dependents stay on podme.network
+    as an anchor, and legacy apps keep working on it.
 ```
 
 ---
@@ -549,10 +589,18 @@ file from `.lock` because installing the service takes the store lock itself.
         custom key; generated/stack/required values stay untouched
      unlock
   5  renderApp (no pull; injects custom env into compose) → lock →
-     registerApp (compose · route · quadlets · daemon-reload) → unlock
+     registerApp (compose · route · networks · quadlets · daemon-reload)
+     → unlock
+     ├─ every non-host-network app is ensured on podme-<app>.network with
+     │  isolate=strict; a legacy app on podme.network is migrated here
+     └─ required services are attached to the app network before restart
   6  app was active → $ systemctl --user restart <unit>; stopped stays stopped
   ✔ "<app> environment updated."
 ```
+
+Same registerApp network sync/rollback path as `install`; a stopped legacy app
+gets its new pod unit and service attachments immediately and uses them on the
+next `start`.
 
 ### 8c. `config remove-env <app> KEY...`
 
@@ -592,23 +640,36 @@ declared fields reset to their manifest defaults.
 
   ── FROM HERE ON, BEST-EFFORT: no error fails the command ──────────────────
 
-   6  $ systemctl --user daemon-reload                              ⚠
-   7  $ rm -rf ~/.cache/podme/<app>                 (the record is here too!)   ⚠
-   8  delete each unit file: systemdDir/<unit>                     ⚠
-   9  RemoveCaddyRoute(app)                         caddy.go      ⚠
+   6  ◆ app requires shared services → syncRequiredServices(exclude app)
+      └─ recalculate each service's desired networks from remaining installed
+         apps, patch its .pod unit, live-detach it from the removed app's
+         network (syncServiceLiveNetworks; no service restart)          ⚠
+      └─ on error: still uninstall, keep app network, report cleanup error
+   7  ◆ service detach did not fail → removeAppNetwork(app)  network.go ⚠
+      ├─ find app pod infra container by PODMAN_SYSTEMD_UNIT label and
+      │  $ podman network disconnect podme-<app> <infra>
+      ├─ remove systemdDir/podme-<app>.network
+      └─ $ podman network rm podme-<app> (if it exists)
+      ⓘ legacy apps on podme.network have no per-app network; no-op removal
+   8  $ systemctl --user daemon-reload                              ⚠
+   9  $ rm -rf ~/.cache/podme/<app>                 (the record is here too!)   ⚠
+  10  delete each unit file: systemdDir/<unit>                     ⚠
+  11  RemoveCaddyRoute(app)                         caddy.go      ⚠
       ├─ ◆ caddy not installed → ⚠ "skipping route removal"
       ├─ ◆ site file missing → silent return
       ├─ $ rm <dir>/conf.d/<app>.caddy                              ⚠
       └─ reloadCaddy()                                              ⚠
-  10  ◆ --all
+  12  ◆ --all
       ├─ no → skip
       └─ yes
          ├─ $ podman volume ls --format {{.Name}}  | grep "podme-<app>-"   ⚠
          └─ $ podman volume rm <name>  (each one)                          ⚠
    ✔ "<app> uninstalled successfully."
 
-  ℹ Step 7 deletes the cache; step 8's unit list was already read in step 3 —
+  ℹ Step 9 deletes the cache; step 10's unit list was already read in step 3 —
     that is why the order matters.
+  ℹ Services are detached before the app network is removed so `podman network
+    rm` is not blocked by a service still attached to it.
 ```
 
 ---
@@ -718,17 +779,31 @@ declared fields reset to their manifest defaults.
  source: cmd/ → store.PurgeVolumes()   (podman.go)
 ════════════════════════════════════════════════════════════════════════════
 
-  1  listVolumes(ctx, "podme-")        podman.go
-     └─ $ podman volume ls --format {{.Name}}          (30 s)     ✖
+  1  purgeAppNetworks(ctx)             network.go · podman.go
+     ├─ for each shared service pod: apply only podme.network as its anchor
+     │  (patch .pod unit, live-connect podme and live-disconnect per-app
+     │  networks by infra label; no service restart)                    ⚠
+     ├─ list podme-* Podman networks and systemdDir/podme-*.network units;
+     │  for each app network (excluding podme.network):
+     │    disconnect app pod infra container if attached; remove .network
+     │    unit; $ podman network rm podme-<app>                         ⚠
+     ├─ $ systemctl --user daemon-reload                               ⚠
+     └─ legacy network/unit podme.network are left in place
+  2  listVolumes(ctx, "podme-")        podman.go
+     └─ $ podman volume ls --format {{.Name}}          (30 s)     ⚠
         └─ filter out names not starting with "podme-"
-  2  ◆ no volumes → ⚠ "no Podme volumes found" → ✔ "All Podme volumes purged."
   3  for each volume
      └─ $ podman volume rm <name>                     (30 s)     ⚠
-   ✔ "All Podme volumes purged."
+   ✔ "All Podme volumes and app networks purged."
 
   ℹ NO UNDO. Deletes all `podme-*` volumes; apps use the `podme-<app>-*`
-    naming (including caddy: podme-caddy-data, podme-caddy-config). Unit files
-    and caddy routes STAY in place; only container data is lost.
+    naming (including caddy: podme-caddy-data, podme-caddy-config). It also
+    deletes every per-app Podman network and its `.network` unit after
+    detaching shared services; the legacy `podme` network/unit stay. App pods,
+    container units and caddy routes STAY in place, so installed pods that used
+    a deleted per-app network must be reinstalled before they can start again;
+    container data is lost.
+  ℹ Network errors are collected with volume errors and surfaced together.
   ℹ Run `podmecli backup export` first.
 ```
 
@@ -1260,8 +1335,14 @@ declared fields reset to their manifest defaults.
 
   ~/.config/containers/systemd/
   ├── <app>.pod                         apps installed as pods
+  ├── podme-<app>.network               per-app strict network unit (isolate=strict)
+  ├── podme.network                     legacy shared network unit / service anchor
   ├── <service>.container               non-pod apps + podme-caddy.container
   └── podme-caddy.container             reverse proxy (NOT an app)
+
+  podman network ls
+  ├── podme-<app>                       strict per-app network (isolate=strict)
+  └── podme                             legacy shared network / standalone service anchor
 
   podman volume ls
   └── podme-<app>-<short-name>          purge and backup work with this prefix
@@ -1269,6 +1350,9 @@ declared fields reset to their manifest defaults.
   └── podme-caddy-config
 
   ── SECURITY BOUNDARIES ───────────────────────────────────────────────────
+   • network isolation     : each pod app joins only podme-<app> (strict);
+                             shared services attach only to requiring apps'
+                             networks with their service alias             network.go
    • port validation       : >= 1024, <= 65535, != 1212            caddy.go
    • DNS label validation  : app name + domain labels              caddy.go
    • proxy isolation       : bind 127.0.0.1 (in every site block)  caddy.go
@@ -1305,9 +1389,11 @@ half-installed (`quadlets` record + unit files in place, no route).~~
 
 A failed `install` now cleans up after itself: a route the run created is
 removed again, the copied unit files are deleted (deferred cleanup,
-store.go), and the `quadlets` record is only written after
-`daemon-reload` succeeded (store.go), so `InstalledAppNames` never reports
-a half-installed app. Only the rendered cache compose stays behind, which
+install.go), the `quadlets` record is only written after `daemon-reload`
+succeeded, and for a fresh install the deferred cleanup first detaches any
+required shared services from the app's network and then removes the app
+network/unit (`network.go`), so `InstalledAppNames` never reports a
+half-installed app. Only the rendered cache compose stays behind, which
 `uninstall` removes.
 
 #### 3. `uninstall --all` / `purge` also delete caddy state
@@ -1316,7 +1402,9 @@ Because `volumePrefix = "podme-"` (paths.go), `podme-caddy-data` and
 `podme-caddy-config` fall under both `uninstall --all` (store.go, prefix
 `podme-<app>-` → does not match `podme-caddy`, **this path is safe**) and
 `purge` (podman.go, broad `podme-` prefix → **this path deletes caddy
-too**). After `purge`, `podme-caddy.container` and the routes stay in place, but
+too**) and also detaches shared services before removing every per-app
+network/unit (the legacy `podme` network stays). After `purge`,
+`podme-caddy.container` and the routes stay in place, but
 the proxy has lost its own state; `podmecli setup` must be run again.
 
 #### 4. `setup` did not validate the domain  →  FIXED

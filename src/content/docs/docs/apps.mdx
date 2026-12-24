@@ -3,6 +3,11 @@ title: Apps and reverse proxy
 description: How Podme installs apps, handles folders and environment values, and publishes them through Caddy.
 ---
 
+:::caution
+Podme is early pre-alpha and will change a lot, with no backward
+compatibility before 1.0. Do not use them in production.
+:::
+
 ## Installing an app
 
 `podmecli install <app>` (or the **Install** button in the web UI) uses the
@@ -88,11 +93,18 @@ with loopback so apps see consistent forwarded headers.
   the public entry point. Podme reserves `1212`, `1213` and `8090`.
 - Images are pulled at install time; `start` never pulls images.
 - Host-network apps (for example Jellyfin and RustDesk) run as plain
-  containers instead of pods and cannot depend on shared services.
-- Shared services publish no host ports. Apps that require them join the
-  dedicated `podme` Podman network and reach services by DNS alias:
-  `mariadb:3306`, `postgres:5432`, `mongo:27017`, `redis:6379`,
-  `valkey:6379`, `meilisearch:7700`.
+  containers instead of pods and cannot join Podman networks or depend on
+  shared services.
+- Shared services publish no host ports. Every app pod gets its own isolated
+  Podman network (`podme-<app>`, option `isolate=strict`); apps cannot reach
+  other apps or shared services they do not require. Apps that require a shared
+  service reach it by DNS alias on their own network: `mariadb:3306`,
+  `postgres:5432`, `mongo:27017`, `redis:6379`, `valkey:6379`,
+  `meilisearch:7700`. A shared service with no dependents stays on the legacy
+  `podme` network as an anchor.
+- Existing apps on the legacy `podme` network keep working. Reinstalling them
+  or changing their options with `config set-env` moves them to their own
+  isolated network.
 
 `install.sh` keeps firewalld rules dropping external access to legacy shared
 service ports `3306`, `5432`, `27017`, `6379`, `6380` and `7700` as defense in
@@ -132,4 +144,9 @@ podmecli uninstall <app> --all     # also remove that app's own volumes
 
 `--all` removes only the volumes declared by the removed app's own rendered
 compose file. Shared service volumes, other apps' databases and host folders
-remain untouched. The app cache, systemd units and Caddy site are removed.
+remain untouched. The app cache, systemd units, its isolated network and the
+Caddy site are removed; shared services are detached from that network first.
+
+`podmecli purge` deletes all `podme-*` volumes and every per-app network and
+network unit (detaching shared services first). The legacy shared `podme`
+network is left in place. This is irreversible.

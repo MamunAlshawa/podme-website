@@ -3,6 +3,11 @@ title: Shared database services
 description: How Podme provisions databases, search and cache services automatically.
 ---
 
+:::caution
+Podme is early pre-alpha and will change a lot, with no backward
+compatibility before 1.0. Do not use them in production.
+:::
+
 ## How it works
 
 You normally do not need to create a database. When an app needs one, Podme:
@@ -48,11 +53,19 @@ with shared Valkey.
 
 ## Networking
 
-Shared services publish no host ports. Each shared service pod and every app
-that requires it join the `podme` Podman network and reach services by DNS
-alias: `mariadb:3306`, `postgres:5432`, `mongo:27017`, `redis:6379`,
-`valkey:6379` and `meilisearch:7700`. Apps without shared-service dependencies
-stay on their own default network.
+Shared services publish no host ports. Every app pod gets its own strictly
+isolated Podman network (`podme-<app>`, option `isolate=strict`). A shared
+service stays a single pod and is attached only to the isolated networks of the
+apps that require it, with a DNS alias on each: `mariadb:3306`, `postgres:5432`,
+`mongo:27017`, `redis:6379`, `valkey:6379` and `meilisearch:7700`. An app cannot
+reach another app or a shared service it does not require.
+
+Apps from older versions stay on the legacy shared `podme` network and keep
+working. Reinstalling such an app (`podmecli install <app>`) or changing its
+options (`podmecli config set-env <app> ...`) moves it to its own isolated
+network. A shared service with no dependent apps stays on the legacy `podme`
+network as an anchor. When apps require it, it joins their networks and stays on
+`podme` only for legacy apps that still require it.
 
 `install.sh` adds firewalld direct rules that drop external access to legacy
 shared service ports (`3306`, `5432`, `27017`, `6379`, `6380`, `7700`) as

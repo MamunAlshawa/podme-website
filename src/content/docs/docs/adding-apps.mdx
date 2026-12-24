@@ -4,9 +4,8 @@ description: Add an app to the PodmeOfficialRepository store.
 ---
 
 :::caution
-**Alpha.** Breaking changes and data loss are possible; back up your data.
-You are responsible for how you run, expose, and secure it. No warranty, no
-liability.
+Podme is early pre-alpha and will change a lot, with no backward
+compatibility before 1.0. Do not use them in production.
 :::
 
 The app store is [PodmeOfficialRepository](https://github.com/MamunAlshawa/PodmeOfficialRepository).
@@ -129,7 +128,7 @@ site file.
 | `Name` | no | Display name, defaults to the directory name. |
 | `Description` | no | One line in the store list. |
 | `AppNotes` | no | Setup notes shown in the app install detail and credentials modal. Generated from `upstreams/notes/<app>.md`. |
-| `NoRoute` | no | `true` for a shared service with no web UI, such as a database: no host port is published and no proxy site is written. Podme attaches it and dependent apps to its dedicated `podme` Podman network. |
+| `NoRoute` | no | `true` for a shared service with no web UI, such as a database: no host port is published and no proxy site is written. It stays a single pod and joins the isolated networks of the apps that require it. |
 | `Mounts` | no | Host-folder slots declared in the manifest: `Target`, `Label`, optional `Description`, `ReadOnly`, `Required`. Install creates a required slot under `~/Podme/<app>/<target>` when the user gives no path. |
 | `Env` | no | Map of `${VAR}` values and `@` tokens for compose placeholders. Generated apps include `PUID`/`PGID`/`TZ` defaults plus manifest `env:` entries. |
 | `EnvFields` | no | Optional user-editable environment variables generated from manifest `envFields:`: plain-text inputs with labels, descriptions and defaults. Generated, required, derived and stack values are never listed. |
@@ -146,9 +145,10 @@ so the second app fails when its container starts.
   podman cannot prompt for a short name, so a bare `mysql:8.0` aborts `start`.
 - Publish exactly one host port, make it equal to `Port`, and bind it to
   loopback: only the proxy dials it, and the proxy shares the host network.
-  Shared service apps (`noRoute: true`) publish no ports; Podme attaches them
-  and apps that declare `requires` to the dedicated `podme` Podman network and
-  reaches them by DNS alias at their container ports.
+  Shared service apps (`noRoute: true`) publish no ports; Podme keeps each
+  shared service as one pod and attaches it to the isolated networks of the
+  apps that declare `requires`, where they reach it by DNS alias at its
+  container ports.
 
   ```yaml
   services:
@@ -170,15 +170,21 @@ Most apps run inside a pod: all services share one network namespace.
 
 - Siblings talk over `127.0.0.1:<container port>`. Compose service names do
   **not** resolve. Ghost's database is set to `127.0.0.1` for this reason.
-- Do not add `networks:` to store composes. Podme owns the dedicated `podme`
-  Podman network: `registerApp` writes `podme.network` and patches generated
-  `.pod` units with `Network=podme.network` and a shared-service DNS alias
-  after `podlet` runs. Podlet's own `--pod` network output attaches networks to
-  containers, which does not configure the pod's network namespace.
-- An app whose manifest uses `requires` for a shared service joins the `podme`
-  network; it resolves the service's app name (`mariadb`, `postgres`, `mongo`,
-  `redis`, `valkey`, `meilisearch`) on the service's container port. Apps with
-  no shared-service dependency stay off that network.
+- Do not add `networks:` to store composes. Podme owns networking: every
+  non-host-network app pod gets its own `podme-<app>.network` with
+  `Options=isolate=strict` and joins only that network. After `podlet` runs,
+  `registerApp` patches the generated `.pod` unit with the app's network, or
+  for a shared service with the networks of the apps that require it plus
+  `NetworkAlias=<service>`. Podlet's own `--pod` network output attaches
+  networks to containers, which does not configure the pod's network namespace.
+- An app whose manifest uses `requires` for a shared service resolves the
+  service's app name (`mariadb`, `postgres`, `mongo`, `redis`, `valkey`,
+  `meilisearch`) on its container port on its own network. The service pod is
+  attached live to that network with the alias; it is never restarted just to
+  add an app. A shared service with no dependent apps stays on the legacy
+  `podme` network as an anchor, and it stays there for legacy apps that require
+  it. Legacy apps that have not been reinstalled stay on `podme` too and remain
+  reachable only by other legacy apps; strict networks block traffic both ways.
 
 Apps that must own host ports use `network_mode: host` instead. They are
 installed as plain containers, publish nothing, and still declare `Port`:
@@ -192,8 +198,8 @@ services:
 
 Such an app is reachable on its declared port, but also bound on the host's
 public interfaces. Only do this when the app needs raw host networking. A
-host-network app cannot join the shared Podman network and is rejected if it
-declares a shared-service dependency.
+host-network app cannot join Podman networks and is rejected if it declares a
+shared-service dependency.
 
 ### Host folders
 

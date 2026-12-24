@@ -27,11 +27,12 @@ export const en = {
     "goals": "Goals"
   },
   "hero": {
-    "status": "alpha release",
+    "status": "pre-alpha release",
     "title": "Self-hosted apps in one click, on rootless Podman.",
     "subHtml": "Podme is a simple app manager for one Linux machine. Install apps from one store, and Podme handles folders, passwords, shared databases, networking and HTTPS through <strong>rootless Podman</strong> and <strong>Caddy</strong>.",
     "requires": "Debian 13+ or AlmaLinux 10 · rootless Podman · systemd user services · Caddy",
-    "note": "One command installs Podme, Caddy and the web UI. Alpha software: back up your data."
+    "note": "One command installs Podme, Caddy and the web UI. Pre-alpha software: no backward compatibility before 1.0; do not use in production.",
+    "warning": "Podme is early pre-alpha and will change a lot, with no backward compatibility before 1.0. Do not use them in production."
   },
   "unit": {
     "srOnly": "A generated systemd pod unit",
@@ -64,7 +65,7 @@ export const en = {
   "casaos": {
     "title": "Coming from CasaOS?",
     "lead": "Podme is made for the same kind of user: someone who wants a home server with a simple app store and one-click installs. The main difference is what runs underneath.",
-    "note": "Podme is alpha and focuses on one user and one Linux host. Rootless Podman protects the host, but apps still share your user account; run untrusted apps on a separate machine.",
+    "note": "Podme is early pre-alpha and focuses on one user and one Linux host. Rootless Podman protects the host, but apps still share your user account; run untrusted apps on a separate machine.",
     "table": {
       "caption": "CasaOS and Podme differences",
       "casaos": "CasaOS",
@@ -152,7 +153,7 @@ export const en = {
         "body": "Caddy listens on unprivileged ports 1212 and 1213. Your firewall forwards ports 80 and 443 to them."
       }
     ],
-    "limitHtml": "<strong>Rootless is not a sandbox between apps.</strong> Every app runs as the same Linux user, so one compromised app can read other apps' data and your files. Podme reduces what a container can do to the host; it does not isolate apps from each other. Put untrusted apps on a separate host or VM."
+    "limitHtml": "<strong>Rootless is not a sandbox between apps.</strong> Every app runs as the same Linux user, so one compromised app can still read your user's files and data that is not isolated by Podman or app permissions. Podme gives each app its own strictly isolated network and scoped shared-service credentials, but put untrusted apps on a separate host or VM."
   },
   "how": {
     "title": "How an install works",
@@ -301,17 +302,17 @@ export const en = {
       "Clusters, multiple servers or scheduling.",
       "Multi-tenant hosting.",
       "macOS or Windows hosts.",
-      "Untrusted apps on the same host: rootless Podman does not isolate apps from each other."
+      "Untrusted apps on the same host: per-app networks reduce lateral movement, but rootless Podman does not isolate apps from your user account."
     ]
   },
   "status": {
     "title": "Status",
-    "p1": "Podme is alpha software. Settings, storage layouts and volume names may change between releases, so back up before upgrading.",
+    "p1": "Podme is early pre-alpha and will change a lot, with no backward compatibility before 1.0. Do not use them in production.",
     "p2": "Already included: one-click install and automatic start, rootless Podman, automatic Caddy routing and HTTPS, Debian 13+ and AlmaLinux 10 installers, a 190-app store, backups, shared database services, editable app options and a web UI.",
     "cta": "Read the README on GitHub"
   },
   "footer": {
-    "alphaHtml": "<strong>Alpha.</strong> Breaking changes and data loss are possible; back up your data. You are responsible for how you run, expose, and secure it. No warranty, no liability.",
+    "alphaHtml": "<strong>Pre-alpha.</strong> Podme is early pre-alpha and will change a lot, with no backward compatibility before 1.0. Do not use them in production.",
     "source": "Source",
     "store": "App store",
     "adding": "Adding an app",

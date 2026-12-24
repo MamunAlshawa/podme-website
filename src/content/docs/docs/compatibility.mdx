@@ -3,6 +3,11 @@ title: App compatibility
 description: Which apps are in the store, what Podme handles automatically, and first-run notes.
 ---
 
+:::caution
+Podme is early pre-alpha and will change a lot, with no backward
+compatibility before 1.0. Do not use them in production.
+:::
+
 ## Supported apps
 
 The official store at [PodmeOfficialRepository](https://github.com/MamunAlshawa/PodmeOfficialRepository)
@@ -22,6 +27,10 @@ shared service it needs. Browse the store directory for the complete app list.
   `~/Podme/<app>/<folder>` if you do not choose one.
 - **Networking and HTTPS:** Caddy publishes the app at
   `https://<app>.<domain>` and handles certificates.
+- **Network isolation:** each app pod gets its own strict Podman network, so
+  apps cannot reach each other or shared services they do not require. Apps
+  installed before this change keep working on the legacy `podme` network until
+  reinstalled or reconfigured.
 - **Shared services:** MariaDB, PostgreSQL, MongoDB, Redis, Valkey and
   Meilisearch are installed once and shared. See [Databases](../databases/).
 - **Helper containers:** Immich's machine-learning helper and Karakeep's
@@ -62,8 +71,11 @@ Some apps need one extra step or have a special setup hook:
 ## Supported hosts
 
 - **Install script:** Debian 13+ or AlmaLinux 10 on x86_64.
+- **Network isolation:** requires netavark 1.7 or newer on its nftables
+  backend. Stock Debian 13 and AlmaLinux 10 packages are supported; forcing
+  `firewall_driver = iptables` on Debian 13 or `firewall_driver = firewalld`
+  can disable isolation.
 - **Binary:** static Linux amd64; the installer is not tested on other
   distributions.
-- **Alpha warning:** behavior, configuration and data formats may change
-  between alpha releases. Back up before upgrading and read the release notes
-  when a shared service or storage format changes.
+- **Pre-alpha warning:** Podme is early pre-alpha and will change a lot, with
+  no backward compatibility before 1.0. Do not use them in production.
