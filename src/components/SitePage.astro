@@ -122,40 +122,6 @@ const homeLogo = `${base}/podme-logo.svg`;
     </div>
   </section>
 
-  <section id="casaos" class="border-b border-line">
-    <div class="mx-auto max-w-6xl px-6 py-24 sm:py-28">
-      <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">{d.casaos.title}</h2>
-      <p class="mt-4 max-w-2xl text-muted leading-relaxed">{d.casaos.lead}</p>
-
-      <div class="mt-10 overflow-x-auto border border-line">
-        <table class="w-full min-w-3xl text-start text-sm">
-          <caption class="sr-only">{d.casaos.table.caption}</caption>
-          <thead class="bg-panel text-muted">
-            <tr>
-              <th scope="col" class="px-5 py-3 font-medium"></th>
-              <th scope="col" class="px-5 py-3 font-medium">{d.casaos.table.casaos}</th>
-              <th scope="col" class="px-5 py-3 font-medium text-ink">{d.casaos.table.podme}</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-line">
-            {
-              d.casaos.table.rows.map((row) => (
-                <tr>
-                  <th scope="row" class="px-5 py-4 align-top font-mono text-xs font-normal text-muted">
-                    {row.label}
-                  </th>
-                  <td class="px-5 py-4 align-top text-muted">{row.casaos}</td>
-                  <td class="px-5 py-4 align-top text-muted">{row.podme}</td>
-                </tr>
-              ))
-            }
-          </tbody>
-        </table>
-      </div>
-      <p class="mt-6 border border-line bg-panel p-5 text-sm leading-relaxed text-muted">{d.casaos.note}</p>
-    </div>
-  </section>
-
   <section id="podman" class="border-b border-line">
     <div class="mx-auto max-w-6xl px-6 py-24 sm:py-28">
       <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">{d.podman.title}</h2>

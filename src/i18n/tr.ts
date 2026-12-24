@@ -23,7 +23,6 @@ export const tr: Dict = {
     "store": "Mağaza",
     "how": "Nasıl çalışır",
     "podman": "Podman ve Docker",
-    "casaos": "CasaOS",
     "status": "Durum",
     "github": "GitHub",
     "goals": "Hedefler"
@@ -63,43 +62,6 @@ export const tr: Dict = {
     "title": "Kendi sunucunda barındırmak hafta sonu projesi olmamalı.",
     "p1": "Her kendi barındırılan uygulama kendi kurulum adımlarını, portlarını, ters vekil kurallarını ve yedekleme ayrıntılarını getirir. Bunları bir araya getirmek zaman alır ve altı ay sonra neyin değiştiğini hatırlamak zordur.",
     "p2": "Podme bu kurulumu bir kez sahiplenir: tek mağaza, tek alan adı, otomatik HTTPS, paylaşılan veritabanı servisleri ve uygulamaları başlatıp durduracağınız, yedekleyeceğiniz veya kaldıracağınız tek yer."
-  },
-  "casaos": {
-    "title": "CasaOS'tan mı geliyorsunuz?",
-    "lead": "Podme aynı tür kullanıcı için yapıldı: basit bir uygulama mağazası ve tek tıkla kurulum isteyen bir ev sunucusu kullanıcısı. Ana fark altta çalışan sistemdir.",
-    "note": "Podme erken pre-alfa aşamasındadır ve tek kullanıcı ile tek Linux makinesine odaklanır. Rootless Podman ana makineyi korur, ancak uygulamalar yine aynı kullanıcı hesabını paylaşır; güvenmediğiniz uygulamaları ayrı bir makinede çalıştırın.",
-    "table": {
-      "caption": "CasaOS ve Podme farkları",
-      "casaos": "CasaOS",
-      "podme": "Podme",
-      "rows": [
-        {
-          "label": "uygulama deneyimi",
-          "casaos": "Uygulama mağazası ve tek tıkla kurulum içeren web arayüzü.",
-          "podme": "Tek mağazalı web arayüzü ve CLI, tek tıkla kurulum. Uygulamalar mantıklı varsayılanlarla otomatik başlar."
-        },
-        {
-          "label": "konteyner çalışma zamanı",
-          "casaos": "Genellikle root yetkileriyle çalışan Docker Engine servisi.",
-          "podme": "Rootless Podman. Root servisi yok; konteynerler Linux kullanıcınız olarak çalışır."
-        },
-        {
-          "label": "başlangıç ve yeniden başlatma",
-          "casaos": "Docker yeniden başlatma kuralları servis tarafından uygulanır.",
-          "podme": "Kullanıcı systemd servisleri systemd tarafından yönetilir ve açılışta başlayacak şekilde etkinleştirilir."
-        },
-        {
-          "label": "ağ ve HTTPS",
-          "casaos": "Uygulamalar ve ters vekil veya TLS kurulumu ayrı ayrı yapılandırılır.",
-          "podme": "Caddy dahildir. Her uygulama otomatik olarak https://<app>.<domain> adresinde yayınlanır."
-        },
-        {
-          "label": "yapılandırma",
-          "casaos": "Uygulamalar, klasörler, parolalar ve servisler tek tek ayarlanır.",
-          "podme": "Varsayılan klasörler, parolalar, paylaşılan veritabanları ve ağ sizin için oluşturulur."
-        }
-      ]
-    }
   },
   "podman": {
     "title": "Docker yerine neden Podman?",
@@ -295,7 +257,7 @@ export const tr: Dict = {
     "builtTitle": "Kimler için",
     "built": [
       "Tek kullanıcı ve tek Linux makinesi: ev sunucusu, mini PC, VPS veya küçük ofis makinesi.",
-      "CasaOS veya Docker Compose'dan gelip rootless Podman üzerinde tek tıkla uygulama isteyenler.",
+      "Docker Compose'dan gelip rootless Podman üzerinde tek tıkla uygulama isteyenler.",
       "AlmaLinux 10.3, x86_64 ve Podman 6.1+.",
       "Otomatik varsayılanlarla 190 uygulamalık seçilmiş bir mağaza."
     ],

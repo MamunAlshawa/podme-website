@@ -21,7 +21,6 @@ export const en = {
     "store": "Store",
     "how": "How it works",
     "podman": "Podman vs Docker",
-    "casaos": "CasaOS",
     "status": "Status",
     "github": "GitHub",
     "goals": "Goals"
@@ -61,43 +60,6 @@ export const en = {
     "title": "Self-hosting should not be a weekend project.",
     "p1": "Every self-hosted app brings its own install steps, ports, reverse-proxy rules and backup quirks. Fitting them together takes time, and six months later it is hard to remember what was changed.",
     "p2": "Podme owns that setup once: one app store, one domain, automatic HTTPS, shared database services and one place to start, stop, back up or remove apps."
-  },
-  "casaos": {
-    "title": "Coming from CasaOS?",
-    "lead": "Podme is made for the same kind of user: someone who wants a home server with a simple app store and one-click installs. The main difference is what runs underneath.",
-    "note": "Podme is early pre-alpha and focuses on one user and one Linux host. Rootless Podman protects the host, but apps still share your user account; run untrusted apps on a separate machine.",
-    "table": {
-      "caption": "CasaOS and Podme differences",
-      "casaos": "CasaOS",
-      "podme": "Podme",
-      "rows": [
-        {
-          "label": "app experience",
-          "casaos": "Web UI with an app store and one-click installs.",
-          "podme": "Web UI and CLI with one store and one-click installs. Apps start automatically with sensible defaults."
-        },
-        {
-          "label": "container runtime",
-          "casaos": "Docker Engine daemon, usually with root privileges.",
-          "podme": "Rootless Podman. No root daemon; containers run as your Linux user."
-        },
-        {
-          "label": "startup and reboot",
-          "casaos": "Docker restart policies managed by the daemon.",
-          "podme": "User systemd services managed by systemd and enabled to start at boot."
-        },
-        {
-          "label": "networking and HTTPS",
-          "casaos": "Apps and the proxy or TLS setup are configured separately.",
-          "podme": "Caddy is included. Each app is published at https://<app>.<domain> automatically."
-        },
-        {
-          "label": "configuration",
-          "casaos": "Apps, folders, passwords and services are configured individually.",
-          "podme": "Default folders, secrets, shared databases and networking are created for you."
-        }
-      ]
-    }
   },
   "podman": {
     "title": "Why Podman instead of Docker?",
@@ -293,7 +255,7 @@ export const en = {
     "builtTitle": "Made for",
     "built": [
       "One user and one Linux host: a home server, mini PC, VPS or small office machine.",
-      "People coming from CasaOS or Docker Compose who want one-click apps on rootless Podman.",
+      "People coming from Docker Compose who want one-click apps on rootless Podman.",
       "AlmaLinux 10.3 on x86_64 with Podman 6.1+.",
       "A curated store of 190 apps with automatic defaults."
     ],
