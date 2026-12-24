@@ -43,8 +43,11 @@ podmecli setup --domain example.com --timezone Europe/Istanbul
 podmecli update                    # refresh the app store
 podmecli install ghost             # install and start an app
 podmecli install linkwarden --env ALLOW_PRIVATE_NETWORK_ACCESS=true
+podmecli install karakeep --env-file ./karakeep.env
 podmecli config set-env karakeep --env OPENAI_API_KEY=sk-...
+podmecli config set-env karakeep --env-file ./karakeep.env
 podmecli config remove-env karakeep OPENAI_API_KEY
+podmecli config change-password     # change UI password, sign out all sessions
 podmecli status ghost
 podmecli start ghost
 podmecli stop ghost
@@ -68,11 +71,14 @@ adds debug logs to the terminal.
   `--mount /host/path` when the app has one default folder. Saved folders stay
   on uninstall.
 - **Environment settings:** `--env KEY=value` sets optional fields or custom
-  values on install. `config set-env` changes them later without pulling
-  images; an empty value resets a named field or removes a custom variable.
-  `config remove-env` removes custom keys or resets fields. Reinstalling or
-  changing options on an app from an older version migrates it to its own
-  isolated network; an active app restarts automatically.
+  values on install; `--env-file <path>` reads single-line `KEY=value` entries
+  so secrets need not appear in process arguments or shell history. Values
+  reject control characters and Unicode line/paragraph separators. `config
+  set-env` changes them later without pulling images; an empty value resets a
+  named field or removes a custom variable. `config remove-env` removes custom
+  keys or resets fields. Reinstalling or changing options on an app from an
+  older version migrates it to its own isolated network; an active app restarts
+  automatically.
 - **Apps with optional settings:** Linkwarden exposes a named field; Immich,
   Karakeep and Linkwarden accept custom variables. Unknown managed keys such
   as `DATABASE_URL`, `DB_PASSWORD`, `MEILI_MASTER_KEY`, `PUID`, `PGID` and
@@ -88,11 +94,17 @@ Stopped apps stay stopped; restart them when ready. Host folders under
 volumes kept by an earlier interrupted import are reported and left out of the
 archive.
 
-`backup import` validates the entire archive first: zstd completion/checksum,
-outer names and duplicates, saved settings, and each inner volume tar. Only
-then does it stop apps. It stages all volume data in temporary volumes before
-replacing idle volumes with Podman volume renames, keeping the old volumes for
-rollback until the import finishes; configuration is written last. Volumes
+`backup import` validates the entire archive first with bounded sizes and entry
+counts: zstd completion/checksum, outer names and duplicates, trailing stream
+data, saved settings, and each inner volume tar. Only then does it stop apps. It
+stages all volume data in temporary volumes before replacing idle volumes with
+Podman volume renames, keeping the old volumes for rollback until the import
+finishes; configuration is written last. Restored app settings must belong to
+apps listed in `installed.txt` and present in the store; mounts must target
+slots the app declares (with safe, non-protected host paths), editable env must
+match declared fields or custom-env rules, generated secrets must have the
+expected format, and managed or internal keys are restricted to known Podme
+values. Volumes
 still in use by a running service, such as Caddy's, cannot be renamed and are
 merged non-atomically, so they may retain old files or receive partial new
 files if the merge is interrupted. Units are not part of the backup: run
@@ -116,8 +128,12 @@ journalctl --user-unit podmecli-serve -f
 journalctl --user-unit podmecli-serve -p warning
 ```
 
-Request bodies, cookies and passwords are not logged. Known secrets are
-redacted from command errors and diagnostic output.
+Request bodies, cookies and passwords are not logged. Known secrets (including
+their JSON-escaped forms) and credential-like tokens, bearer headers and URL
+credentials are redacted from command errors, logs and diagnostic output;
+malformed `--env` arguments are never echoed. Healthy unauthenticated
+`/api/health` and `/api/auth/status` responses are not logged to avoid log
+flooding. API responses set `Cache-Control: no-store`.
 
 If you need to report a problem, run:
 
@@ -132,12 +148,24 @@ names and recent logs. Review it before sharing and never attach passwords,
 with what you did, what happened, the error message/request ID if shown, and
 your PodmeCli version and OS.
 
-### Forgot the web UI password?
+### Change or reset the web UI password
 
-Delete `~/.config/podme/auth.json`, then run:
+Change the password from a terminal (it is read without echo):
+
+```sh
+podmecli config change-password
+```
+
+Changing the password rotates the session signing secret and revokes every
+existing browser session. The session cookie is `__Host-podme_session`
+(`Secure`, `Path=/`, no `Domain`), and logout also revokes the session
+server-side.
+
+If you are locked out, delete `~/.config/podme/auth.json`, then run:
 
 ```sh
 podmecli config set-password
+podmecli config set-timezone <area/city>    # only if config was removed too
 ```
 
 Restart `podmecli-serve` or reload the UI afterwards.

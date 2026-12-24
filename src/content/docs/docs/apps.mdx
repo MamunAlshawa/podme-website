@@ -19,7 +19,7 @@ app's compose file and `podme-app.json` metadata from the store:
 3. It creates default host folders under `~/Podme/<app>/<folder>` when a
    required folder is not set.
 4. It prepares any required shared service (MariaDB, PostgreSQL, MongoDB,
-   Redis, Valkey or Meilisearch) and gives the app its own credentials.
+   Valkey or Meilisearch) and gives the app its own credentials.
 5. It converts the compose file to systemd user units with `podlet`, writes
    the Caddy route, reloads systemd/Caddy and starts the app.
 
@@ -40,7 +40,8 @@ needs. Podme supports plain values and these tokens:
 - `@domain` — the app's host name (`app.domain`).
 - `@url`, `@url/<path>` — the app's public URL using the configured scheme.
 - `@stack:<service>.<field>` — a shared service value: `host`, `port`,
-  `database`, `user`, `password`, `url`, or `authsource` for MongoDB.
+  `database`, `database2` (Valkey's secondary database for NetBox), `user`,
+  `password`, `url`, or `authsource` for MongoDB.
 
 Generated values and shared-service credentials are saved in
 `~/.config/podme/apps/<app>.json` with mode `0600` and shown in the web UI's
@@ -99,8 +100,7 @@ with loopback so apps see consistent forwarded headers.
   Podman network (`podme-<app>`, option `isolate=strict`); apps cannot reach
   other apps or shared services they do not require. Apps that require a shared
   service reach it by DNS alias on their own network: `mariadb:3306`,
-  `postgres:5432`, `mongo:27017`, `redis:6379`, `valkey:6379`,
-  `meilisearch:7700`. A shared service with no dependents stays on the legacy
+  `postgres:5432`, `mongo:27017`, `valkey:6379`, `meilisearch:7700`. A shared service with no dependents stays on the legacy
   `podme` network as an anchor.
 - Existing apps on the legacy `podme` network keep working. Reinstalling them
   or changing their options with `config set-env` moves them to their own
@@ -119,9 +119,8 @@ There is exactly one shared service per supported engine:
 | `mariadb` | MySQL-protocol apps | 3306 |
 | `postgres` | PostgreSQL apps | 5432 |
 | `mongo` | MongoDB apps | 27017 |
-| `redis` | Redis apps | 6379 |
-| `valkey` | Valkey apps | 6379 |
-| `meilisearch` | Search apps | 7700 |
+| `valkey` | Valkey apps (logical DB per app) | 6379 |
+| `meilisearch` | Search apps (scoped per-index key) | 7700 |
 
 Shared services are `NoRoute` apps: they have no public web route and publish
 no host ports. The first dependent app installs the service if needed; later

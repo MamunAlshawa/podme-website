@@ -31,8 +31,8 @@ shared service it needs. Browse the store directory for the complete app list.
   apps cannot reach each other or shared services they do not require. Apps
   installed before this change keep working on the legacy `podme` network until
   reinstalled or reconfigured.
-- **Shared services:** MariaDB, PostgreSQL, MongoDB, Redis, Valkey and
-  Meilisearch are installed once and shared. See [Databases](../databases/).
+- **Shared services:** MariaDB, PostgreSQL, MongoDB, Valkey and Meilisearch
+  are installed once and shared. See [Databases](../databases/).
 - **Helper containers:** Immich's machine-learning helper and Karakeep's
   Chrome helper run inside their app's pod and are managed with the main app.
 - **Updates:** `podmecli update` refreshes the store and reports app versions.
@@ -60,11 +60,13 @@ Some apps need one extra step or have a special setup hook:
 - **AudioSilo:** check the container logs for the generated admin credentials.
 - **Manyfold:** keeps SQLite as its database and uses shared Valkey.
 - **Speedtest Tracker:** finish setup at `/getting-started`.
-- **Immich:** requires shared PostgreSQL with the `vector`, `earthdistance`,
-  `uuid-ossp`, `unaccent`, `cube` and `pg_trgm` extensions, plus shared Valkey
-  and its machine-learning helper. Migrations run on start.
+- **Immich:** requires shared PostgreSQL with the allowlisted `vector`,
+  `earthdistance`, `cube`, `uuid-ossp`, `unaccent` and `pg_trgm` extensions,
+  plus shared Valkey and its machine-learning helper. Migrations run on start.
 - **Karakeep:** keeps SQLite and uses shared Meilisearch plus its hidden Chrome
-  helper. Create the admin account in the web UI on first visit.
+  helper. Full-text search uses its scoped `bookmarks` key; the optional vector
+  store is disabled because index-scoped keys cannot call `/version`. Create
+  the admin account in the web UI on first visit.
 - **Linkwarden:** uses shared PostgreSQL and Meilisearch; optional settings can
   be changed in the web UI or with `podmecli config set-env`.
 

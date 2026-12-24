@@ -14,8 +14,13 @@ Most apps in it are generated. `upstreams/catalog.yaml` lists each one with a
 pinned [linuxserver.io](https://www.linuxserver.io/) image tag by default;
 official upstream apps may set an explicit registry-qualified `image:` and
 `upstream:` metadata. `podmecli store gen` renders the compose file,
-`podme-app.json`, and `icon.png`. Hand-edit the manifest and rerun the command
-rather than editing generated files.
+`podme-app.json`, and `icon.png` (compose is marshalled from typed YAML, never
+string-formatted). Every scalar is validated as single-line text without
+control characters or Unicode line/paragraph separators, and moving tags such
+as `latest`, `latest-*`, `main`, `nightly` and similar are rejected. Hand-edit
+the manifest and rerun the command rather than editing generated files.
+`podmecli update` reruns the full validation against the refreshed checkout and
+refuses a store whose generated files do not match the catalogue.
 
 ## Generating an app
 
@@ -54,7 +59,7 @@ podmecli uninstall sonarr --all
 | `--store <dir>` | Checkout to write into, defaults to `.` |
 | `--manifest <path>` | Regenerate the whole catalogue from this manifest |
 | `--check` | Write nothing; list drift and exit non-zero |
-| `--icons` | Download `icon.png` from the manifest logo URLs |
+| `--icons` | Download `icon.png` from public HTTPS logo URLs (SSRF-blocked, PNG signature and size checked) |
 
 If the upstream image has no obvious web UI port the command refuses and asks
 for a hand-written manifest entry. Headless images (wireguard, fail2ban, ffmpeg)
@@ -68,6 +73,13 @@ Maintainers regenerate everything after a manifest edit:
 podmecli store gen --store ../PodmeStore
 podmecli store gen --store ../PodmeStore --check   # CI form, exit 1 on drift
 ```
+
+The validator rejects duplicate app/helper container names and volumes
+catalog-wide (including Caddy infrastructure names), reserved names such as
+`podme-caddy`, invalid tags, wrong shared-service repositories, duplicate
+Meilisearch indexes, non-allowlisted Postgres extensions and out-of-range or
+reserved ports. Runtime rejects a rendered compose that contains anything
+outside the generated allowlist.
 
 Generated `Env` metadata sets `PUID`/`PGID` to `1000`, the linuxserver.io
 default. PHP images refuse to run their pool as root, so `0` breaks heimdall,
@@ -140,15 +152,23 @@ so the second app fails when its container starts.
 
 ## `podman-compose.yml`
 
-- The file name is fixed.
-- Every image must be registry-qualified (`docker.io/library/...`). Rootless
-  podman cannot prompt for a short name, so a bare `mysql:8.0` aborts `start`.
-- Publish exactly one host port, make it equal to `Port`, and bind it to
-  loopback: only the proxy dials it, and the proxy shares the host network.
-  Shared service apps (`noRoute: true`) publish no ports; Podme keeps each
-  shared service as one pod and attaches it to the isolated networks of the
-  apps that declare `requires`, where they reach it by DNS alias at its
-  container ports.
+- The file name is fixed, and generated compose is allowed only these
+  top-level keys: `name`, `services`, `volumes`. Each service may contain only
+  `image`, `container_name`, `restart`, `environment`, `command`, `ports`,
+  `volumes`, and `init` (helpers). Image values must match the metadata's
+  pinned image/helper list; environment keys must match the manifest's exact
+  set; top-level volumes must be empty declared `podme-` volumes. Directives
+  such as `privileged`, `cap_add`, `devices`, `pid`, `ipc`, host
+  `network_mode`, `depends_on`, `healthcheck`, `build`, external volumes and
+  undeclared host binds are rejected before `podlet` runs.
+- Every image must be registry-qualified (`docker.io/library/...`) and use a
+  pinned immutable tag or digest. Rootless podman cannot prompt for a short
+  name, so a bare `mysql:8.0` aborts `start`.
+- Publish exactly one host port at most, make it equal to `Port`, and bind it
+  to `127.0.0.1`: only the proxy dials it. Shared service apps (`noRoute: true`)
+  publish no ports; Podme keeps each shared service as one pod and attaches it
+  to the isolated networks of the apps that declare `requires`, where they
+  reach it by DNS alias at its container ports.
 
   ```yaml
   services:
@@ -158,9 +178,8 @@ so the second app fails when its container starts.
         - "127.0.0.1:8080:80"
   ```
 
-- Set `restart:`; `podlet` turns it into `Restart=always`.
-- `depends_on` becomes `Requires=` plus `After=` in the generated units, so
-  start order is respected.
+- Set `restart: unless-stopped`; Podme validates the exact value and `podlet`
+  turns it into a service restart policy.
 - Apps start at boot. The generated units carry `[Install]
   WantedBy=default.target`, applied by the Quadlet generator.
 
@@ -178,7 +197,7 @@ Most apps run inside a pod: all services share one network namespace.
   `NetworkAlias=<service>`. Podlet's own `--pod` network output attaches
   networks to containers, which does not configure the pod's network namespace.
 - An app whose manifest uses `requires` for a shared service resolves the
-  service's app name (`mariadb`, `postgres`, `mongo`, `redis`, `valkey`,
+  service's app name (`mariadb`, `postgres`, `mongo`, `valkey`,
   `meilisearch`) on its container port on its own network. The service pod is
   attached live to that network with the alias; it is never restarted just to
   add an app. A shared service with no dependent apps stays on the legacy
@@ -186,20 +205,10 @@ Most apps run inside a pod: all services share one network namespace.
   it. Legacy apps that have not been reinstalled stay on `podme` too and remain
   reachable only by other legacy apps; strict networks block traffic both ways.
 
-Apps that must own host ports use `network_mode: host` instead. They are
-installed as plain containers, publish nothing, and still declare `Port`:
-
-```yaml
-services:
-  server:
-    image: docker.io/example/server:1
-    network_mode: host
-```
-
-Such an app is reachable on its declared port, but also bound on the host's
-public interfaces. Only do this when the app needs raw host networking. A
-host-network app cannot join Podman networks and is rejected if it declares a
-shared-service dependency.
+Store apps run in pods on their isolated Podman network; generated store
+compose does not use `network_mode: host` and the runtime compose allowlist
+rejects it. Publish the service on `127.0.0.1:<Port>` and let Caddy proxy it
+instead.
 
 ### Host folders
 
@@ -218,22 +227,22 @@ mounts:
 A target cannot collide with a named volume. Required slots are created
 automatically under `~/Podme/<app>/<slug>` when the user gives no path, so
 `podmecli install jellyfin` works with no flags; `--mount /home/you/media` or
-`--mount /host:/target` overrides a slot. Podme injects the bind into the cache
+`--mount /host:/target` overrides a slot. Saved/restored mounts must be clean
+absolute paths without `:`, control/Unicode separator characters, `/`, system
+directories, the home root, `.ssh`/config/container/Podme state directories,
+and must target a slot the app declares. Podme injects the bind into the cache
 compose with SELinux `:z` and stores the choice in
 `~/.config/podme/apps/<app>.json`.
 
 ### Volumes
 
-Name every volume `podme-<app>` or `podme-<app>-<service>`:
-
-```yaml
-volumes:
-  - podme-myapp:/var/lib/myapp
-  - podme-myapp-db:/var/lib/mysql
-```
-
-`podmecli remove <app> --all` and `podmecli purge` match that prefix. A volume
-with any other name survives removal and stays behind.
+Generated named volumes are `podme-<app>-<slug>` (helpers:
+`podme-<app>-<helper>-<slug>`). Generated volume names, helper container names
+and app container names must be unique catalog-wide and cannot collide with
+`podme-caddy` infrastructure; `store gen` rejects collisions rather than
+renaming, and `registerApp` rechecks installed apps' volumes at runtime.
+`podmecli remove <app> --all` and `podmecli purge` use exact volume ownership
+parsed from the compose file, never prefix matching.
 
 ### Environment and `${DOMAIN}`
 
@@ -243,8 +252,9 @@ with any other name survives removal and stays behind.
   `install` fails and lists the missing names.
 - Unbraced `$VAR` is not substituted. Use `${VAR}`.
 - Any `${...}` left after substitution aborts the install.
-- Values from `Env` are inserted verbatim into the YAML. Keep them free of
-  quotes, spaces, and `#`.
+- `${VAR}` placeholders are resolved on parsed YAML scalar nodes before the
+  compose is re-marshalled and validated; values are single-line/control-free
+  and cannot break out of YAML scalars.
 - The store is public: never put secrets in `Env` that a user should not read.
 - Values starting with `@` are resolved at install and saved per app:
   `@generate:base64-32`, `@generate:base64-raw-32`, `@generate:base32`,
@@ -252,10 +262,10 @@ with any other name survives removal and stays behind.
   `@generate:password`, `@domain` (the app host), `@url` (scheme + app host),
   and `@url/<path>` to append a public URL path.
 - `@stack:<service>.<field>` wires an app to one of the shared services:
-  `mariadb`, `postgres`, `mongo`, `redis`, `valkey`, `meilisearch`. Fields are
-  `host|port|database|user|password|url`; `authsource` is also valid for
-  `mongo` (`admin`). `store gen` detects the services in `podme-app.json` as
-  `Requires`.
+  `mariadb`, `postgres`, `mongo`, `valkey`, `meilisearch`. Fields are
+  `host|port|database|database2|user|password|url`; `database2` is Valkey-only
+  and `authsource` is valid for `mongo` (`admin`). `store gen` detects the
+  services in `podme-app.json` as `Requires`.
 - Follow the official upstream compose file by default: include every service
   it runs by default instead of treating a service as optional to simplify the
   integration. Internal helper containers (for example
@@ -265,25 +275,31 @@ with any other name survives removal and stays behind.
   optional `command`, `init`, and `volumePaths`; the generator renders them as
   extra compose services in the app pod with no route or published port.
   Siblings talk over `127.0.0.1` because the pod shares one network namespace.
-- PostgreSQL extensions needed by an app go in `postgresExtensions:` (names
-  matching `[a-z0-9][a-z0-9_-]*`) and require a `@stack:postgres` token. The
-  shared postgres provisioner installs or upgrades them as the postgres
-  superuser in the app database before start, so extensions that require
-  superuser (`vector`, `earthdistance`, ...) work without granting the app
-  role elevated privileges.
-- There is only one shared app per service in the store. Do not give an app
-  its own database or search server image (`mariadb`, `mysql`, `postgres`,
-  `mongo`, `redis`, `valkey`, `meilisearch`) or shared data volume
+- PostgreSQL extensions needed by an app go in `postgresExtensions:` and
+  require a `@stack:postgres` token. Only the vetted allowlist (`cube`,
+  `earthdistance`, `pg_trgm`, `unaccent`, `uuid-ossp`, `vector`) is accepted by
+  storegen and the runtime; dependencies are ordered and installed without
+  `CASCADE` as the postgres superuser in the app database before start.
+- There is only one shared app per service in the store (MariaDB, PostgreSQL,
+  MongoDB, Valkey and Meilisearch). Do not give an app its own database or
+  search server image (`mariadb`, `mysql`, `postgres`, `mongo`, `redis`, `valkey`, `meilisearch`) or shared data volume
   (`/var/lib/mysql`, `/var/lib/mariadb`, `/var/lib/postgresql`,
   `/var/lib/redis`, `/var/lib/valkey`, `/data/db`, `/meili_data`); `store gen`
   rejects that. Every database-dependent app uses `@stack:` tokens and gets its
   own app-specific database, user and generated password inside the one
   service. MySQL is not a shared service: MySQL-protocol apps use MariaDB.
-  Meilisearch keeps one generated master key on its service config; dependent
-  apps receive a per-app API key created by the shared provisioner, with
-  index/document/settings access but without key or server administration.
-  `internal/dbservice` holds this shared-service list, allowed images and
-  rejected data paths used by the validator.
+  Meilisearch keeps one generated master key on its service config; an app
+  using Meilisearch must declare `meilisearch: {indexes, actions}` in the
+  manifest. Index names must be unique across the store and only index-scoped
+  actions from the shared allowlist are permitted. The provisioner creates a
+  per-app API key restricted to those exact indexes/actions and never falls
+  back to `["*"]`. Karakeep sets `MEILI_VECTOR_ADDR: ""` to disable its
+  optional vector store, since index-scoped keys cannot call the global
+  `/version` endpoint; full-text search uses its `bookmarks` index.
+  `internal/dbservice` holds the shared-service list, exact allowed
+  repositories, extension allowlist and rejected data paths used by the
+  validator. Generated volume names must also be unique across all apps and
+  helpers; `store gen` rejects collisions rather than renaming volumes.
 - Optional user settings use `envFields:` in the manifest. Only optional plain
   variables are listed; their default comes from `env:`. Every field renders as
   a plain text input in the web UI and can be set with CLI `--env KEY=value`
@@ -323,23 +339,29 @@ URLs.
 
 ### Unsupported compose features
 
-`podlet compose` rejects these, and the install fails with its message:
+`podlet compose` rejects these, and Podme's runtime compose validation rejects
+anything outside the generated allowlist before `podlet` runs:
 
 - `build`, `deploy`, `profiles`, `extends`, `configs`, `links`
-- `secrets` unless external
-- external networks and volumes
-- `privileged` and logging options
+- `secrets`, external networks and volumes
+- `privileged`, `cap_add`, `devices`, `pid`, `ipc`, host `network_mode`, and
+  logging options
+- undeclared services, extra images, extra environment keys, host binds, or
+  any service/top-level field not listed above (including `depends_on` and
+  `healthcheck`, which storegen does not generate)
 
-Keep apps to plain services, images, ports, volumes, environment, `command`,
-`depends_on`, `healthcheck`, and `restart`.
+Keep apps to the generated services, images, loopback ports, named volumes,
+environment, `command`, `init`, and `restart: unless-stopped`.
 
 ### Icons
 
-`icon.png` (downloaded by `store gen --icons`) is optional. Only PNG icons are
-served at `/api/apps/<app>/icon`; SVG icons are rejected so store content cannot
-run script on the UI origin. The icon is shown in the store and installed lists;
-without one the UI draws a generic package icon. Keep it self-contained: the UI
-must work offline, so no external references.
+`icon.png` (downloaded by `store gen --icons`) is optional. Icon downloads
+must be public HTTPS PNGs within the size cap (private/loopback redirects are
+blocked; non-PNG responses are skipped), and only signature-checked PNG icons
+are served at `/api/apps/<app>/icon`; SVG and non-PNG icons return 404 and the
+UI falls back to a generic package icon. The icon is shown in the store and
+installed lists. Keep notes self-contained: app notes are sanitized and reject
+forms, inputs, buttons, scripts, styles, iframes and event/style attributes.
 
 ## Test it
 

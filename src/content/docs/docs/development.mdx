@@ -29,7 +29,7 @@ just           # default: fmt vet tidy build
 There are no Go tests. The UI dev loop needs two terminals:
 
 ```sh
-podmecli serve                       # API on 127.0.0.1:8090
+podmecli serve                       # HTTPS API on 127.0.0.1:8090 (Podme CA)
 cd web && bun run dev                # UI on 127.0.0.1:3000, /api proxied
 ```
 
