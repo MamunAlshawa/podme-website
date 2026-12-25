@@ -247,7 +247,9 @@ parsed from the compose file, never prefix matching.
 
 ### Environment and `${DOMAIN}`
 
-- `${DOMAIN}` is replaced with the configured domain. That is the only built-in
+- `${DOMAIN}` is replaced with the configured domain unless `Env` in
+  `podme-app.json` defines its own `DOMAIN` value, in which case that value or
+  token is used (for example `DOMAIN: "@url"`). It is the only built-in
   placeholder.
 - Every other `${VAR}` must exist in `Env` in `podme-app.json`, otherwise
   `install` fails and lists the missing names.
