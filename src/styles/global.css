@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @theme inline {
   --color-bg: var(--bg);
@@ -11,8 +11,9 @@
   --color-secondary: var(--secondary);
   --color-accent: var(--accent);
   --color-accent-strong: var(--accent-strong);
-  --font-sans: "IBM Plex Sans Variable", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans:
+    'IBM Plex Sans Variable', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 :root {
@@ -29,7 +30,7 @@
   --accent-strong: #ffbe85;
 }
 
-[data-theme="light"] {
+[data-theme='light'] {
   color-scheme: light;
   --bg: #eaf4ff;
   --panel: #ffffff;
@@ -63,9 +64,9 @@ pre {
   unicode-bidi: isolate;
 }
 
-[lang="ar"] h1,
-[lang="ar"] h2,
-[lang="ar"] h3 {
+[lang='ar'] h1,
+[lang='ar'] h2,
+[lang='ar'] h3 {
   letter-spacing: 0;
 }
 

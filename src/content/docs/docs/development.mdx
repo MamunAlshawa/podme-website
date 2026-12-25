@@ -22,6 +22,8 @@ just build-ui  # ui + build
 just package   # static release zip + .sha256 (tag workflow runs this)
 just lint      # golangci-lint run (if installed)
 just check     # gofmt, vet, and store drift (STORE=../PodmeStore by default)
+just fmt-web   # Oxc format for web/
+just check-web # Oxc lint, format check and typecheck for web/
 just release-check  # fail if VERSION is already tagged; run before tagging
 just           # default: fmt vet tidy build
 ```
@@ -71,6 +73,22 @@ cd web && bun run dev                # UI on 127.0.0.1:3000, /api proxied
 `unused`, `revive`, `gosec`, `dupl`, and `gocritic`. Run `just lint` (requires
 [golangci-lint](https://golangci-lint.run/)).
 
+Formatting, linting, and TypeScript checking for `web/` and this website use
+Oxc: `oxlint`, `oxfmt`, and `tsrs` (Oxc's Type Checker). Run `bun run format`,
+`bun run format:check`, `bun run lint`, and `bun run typecheck` in each
+package; `just fmt-web` runs `bun run format` for the UI and `just check-web`
+runs the web checks. Configuration lives in each package's `.oxlintrc.json`
+and `.oxfmtrc.json`, with shared editor indentation/EOL rules in
+`.editorconfig`.
+
+Oxlint checks JS/TS (including the `<script>` blocks of `.vue` and `.astro`
+files via a partial loader) and enables the Vue plugin; it does not parse
+templates. Oxfmt formats JS/TS, Vue, Astro, CSS, JSON, YAML, and Markdown.
+Starlight `.mdx` docs are excluded from Oxfmt because it is not idempotent on
+wrapped MDX list continuations. `tsrs --noEmit` type-checks the TypeScript
+project using `tsconfig.json`; it does not cover `.vue` or `.astro`
+single-file components.
+
 ## Releases
 
 `VERSION` in `justfile` is the single source of truth. Bump it, run
@@ -80,5 +98,6 @@ tag. The release workflow validates the tag and `VERSION`, runs checks and
 normal GitHub release with `podme-linux-amd64.zip` and its `.sha256` file.
 
 Remote `main` currently has no push/PR CI workflow. Before tagging, run
-`just check`, `just lint`, `govulncheck ./...`, `bun audit`, and `just package`
-locally.
+`just check`, `just lint`, `just check-web`, `govulncheck ./...`, `bun audit`,
+and `just package` locally. For the website run `bun run lint`,
+`bun run format:check`, `bun run typecheck`, and `bun run build`.
